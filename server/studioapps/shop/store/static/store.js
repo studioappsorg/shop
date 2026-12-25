@@ -32,6 +32,18 @@
     document.addEventListener('click', function (e) { menus.forEach(function (m) { if (!m.contains(e.target)) m.open = false; }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') menus.forEach(function (m) { m.open = false; }); });
 
+    menus.forEach(function (m) {
+      m.addEventListener('toggle', function () {
+        var p = m.querySelector('.ps-menu__links, .ps-burger__links');
+        if (!m.open || !p) return;
+        p.style.translate = '';
+        var b = p.getBoundingClientRect(), w = root.clientWidth, x = b.left < 8 ? 8 - b.left : b.right > w - 8 ? w - 8 - b.right : 0;
+        if (x) p.style.translate = x + 'px 0';
+      });
+    });
+    var count = Number(document.body.dataset.count || 0);
+    all('.ps-cart__count').forEach(function (c) { c.textContent = count; c.hidden = !count; });
+
     // Pictures: a small one shows its large one in place.
     all('[data-pics]').forEach(function (box) {
       var big = all('.sh-pics__big', box), small = all('.sh-pics__small a', box);

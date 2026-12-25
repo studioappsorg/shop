@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="{{ base }}/static/store.css">
 {% if not shell or shell.own %}<style>:root { --shop-accent: {{ look.accent if look else '#4768da' }}; --shop-on: {{ on(look.accent) if look else '#fff' }}; }</style>{% endif %}
 </head>
-<body class="{% if not shell or shell.own %}sh-alone{% else %}sh-in-site{% endif %}" data-base="{{ base }}">
+<body class="{% if not shell or shell.own %}sh-alone{% else %}sh-in-site{% endif %}" data-base="{{ base }}"{% if ctx %} data-count="{{ ctx.cart_count }}"{% endif %}>
 {% if shell and not shell.own %}
 {{ shell.before }}
 {% elif shell %}
