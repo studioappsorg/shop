@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"{% if mode %} data-theme="{{ mode }}"{% endif %}{% if shell and not shell.own %} {{ shell.attrs }}{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title or business }}{% if title and business %} · {{ business }}{% endif %}</title>
+{% block head %}{% endblock %}
+<script src="{{ base }}/static/store.js"></script>
+{% if shell and not shell.own %}
+{% if shell.icon %}<link rel="icon" href="{{ shell.icon }}">{% endif %}
+<style>{{ shell.css }}</style>
+{% endif %}
+<link rel="stylesheet" href="{{ base }}/static/store.css">
+{% if not shell or shell.own %}<style>:root { --shop-accent: {{ look.accent if look else '#4768da' }}; --shop-on: {{ on(look.accent) if look else '#fff' }}; }</style>{% endif %}
+</head>
+<body class="{% if not shell or shell.own %}sh-alone{% else %}sh-in-site{% endif %}" data-base="{{ base }}">
+{% if shell and not shell.own %}
+{{ shell.before }}
+{% elif shell %}
+<a class="sh-skip" href="#main">Skip to content</a>
+<header class="sh-top"><div class="sh-wrap sh-top__in">
+  <a class="sh-brand" href="{{ base }}/">{% if shell.logo %}<img class="{% if shell.logo_dark %}sh-light{% endif %}" src="{{ shell.logo.url }}" alt="{{ business }}">{% if shell.logo_dark %}<img class="sh-dark" src="{{ shell.logo_dark.url }}" alt="{{ business }}">{% endif %}{% else %}{{ business }}{% endif %}</a>
+  <nav class="sh-top__nav" aria-label="Shop">
+    <button type="button" class="sh-icon" data-mode hidden aria-label="Dark mode" aria-pressed="false">☾</button>
+    <a class="sh-icon sh-cart" href="{{ base }}/cart" aria-label="Cart, {{ ctx.cart_count }} {{ 'item' if ctx.cart_count == 1 else 'items' }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1"/></svg>{% if ctx.cart_count %}<span class="sh-count">{{ ctx.cart_count }}</span>{% endif %}</a>
+  </nav>
+</div></header>
+{% endif %}
+<main id="main" class="sh-main">
+{% block main %}{% endblock %}
+</main>
+{% if shell and not shell.own %}
+{{ shell.after }}
+{% elif shell %}
+<footer class="sh-foot"><div class="sh-wrap"><span>{{ business }}</span>
+{% if look.support_email %}<a href="mailto:{{ look.support_email }}">Contact</a>{% endif %}
+{% if look.privacy_url %}<a href="{{ look.privacy_url }}">Privacy</a>{% endif %}
+<a href="{{ base }}/redeem">Use a gift code</a></div></footer>
+{% endif %}
+</body>
+</html>

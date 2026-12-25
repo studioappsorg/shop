@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <h1>Your cart</h1>
+  {% for name in gone %}<p class="sh-note" role="status">{{ name }} isn't for sale any more, so we took it out.</p>{% endfor %}
+  {% if not items %}<p>Your cart is empty.</p><p><a class="sh-btn" href="{{ ctx.site.origin if ctx.site else base }}/">Keep looking</a></p>
+  {% else %}
+  <ul class="sh-lines" role="list">{% for i in items %}
+    <li>
+      {% if i.picture %}<img class="sh-lines__pic" src="{{ i.picture.small }}" alt="" width="{{ i.picture.width }}" height="{{ i.picture.height }}">{% endif %}
+      <div class="sh-lines__name"><strong>{{ i.name }}</strong><br><span class="sh-quiet">{{ money(i.price) }}{% if i.quantity > 1 %} each{% endif %}</span></div>
+      <form method="post" action="{{ base }}/cart" class="sh-lines__n"><input type="hidden" name="product" value="{{ i.slug }}">
+        <label class="sh-hide" for="n-{{ loop.index }}">How many of {{ i.name }}</label><input id="n-{{ loop.index }}" type="number" name="quantity" min="0" max="99" value="{{ i.quantity }}" inputmode="numeric" data-auto>
+        <button class="sh-link" data-quiet>Change</button></form>
+      <form method="post" action="{{ base }}/cart"><input type="hidden" name="product" value="{{ i.slug }}"><input type="hidden" name="quantity" value="0"><button class="sh-link" aria-label="Remove {{ i.name }}">Remove</button></form>
+    </li>{% endfor %}
+  </ul>
+  <dl class="sh-totals"><div class="sh-totals__all"><dt>Total</dt><dd>{{ money(t.total, True) }}</dd></div></dl>
+  <p class="sh-go"><a class="sh-btn" href="{{ base }}/checkout/{{ cart_id }}">Go to the checkout</a> <a href="{{ ctx.site.origin if ctx.site else base }}/">Keep looking</a></p>
+  {% endif %}
+</div>
+{% endblock %}

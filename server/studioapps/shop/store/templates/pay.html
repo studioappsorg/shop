@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "bits.html" import steps as show_steps %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  {{ show_steps(steps, here, base, cart) }}
+  <h1>Check and pay</h1>
+  {% if wrong %}<p class="sh-note sh-note--bad" role="alert">{{ wrong }}</p>{% endif %}
+  {% if t.code_trouble %}<p class="sh-note">{{ t.code_trouble }}</p>{% endif %}
+  <ul class="sh-check" role="list">{% for l in lines %}
+    <li><div class="sh-check__head"><strong>{{ l.name }}{% if l.row.quantity > 1 %} × {{ l.row.quantity }}{% endif %}</strong><span>{{ money(l.amount) }}</span></div>
+      {% if l.changed %}<p class="sh-note">The price has changed since you added this. It was {{ money(l.row.seen_price) }}.</p>{% endif %}
+      {% if l.gift is not none %}<p class="sh-quiet">A gift{% if l.gift.to %} for {{ l.gift.to }}{% endif %}</p>{% endif %}
+      {% if l.answers %}<dl class="sh-answers">{% for a in l.answers %}{% if a.value is not none %}<div><dt>{{ a.label }}</dt><dd>{{ a.words }}</dd></div>{% endif %}{% endfor %}</dl>{% endif %}
+      {% if l.asks %}<p><a href="{{ base }}/checkout/{{ cart.id }}/item/{{ l.row.id }}">Change<span class="sh-hide"> the details for {{ l.name }}</span></a></p>{% endif %}
+    </li>{% endfor %}
+    <li><div class="sh-check__head"><span>{{ cart.name }}<br><span class="sh-quiet">{{ cart.email }}</span></span><a href="{{ base }}/checkout/{{ cart.id }}/you">Change<span class="sh-hide"> your name or email</span></a></div></li>
+  </ul>
+  <dl class="sh-totals">
+    {% if t.discount %}<div><dt>Before the code</dt><dd>{{ money(t.subtotal) }}</dd></div><div><dt>Code {{ t.code }}</dt><dd>−{{ money(t.discount) }}</dd></div>{% endif %}
+    <div class="sh-totals__all"><dt>Total</dt><dd>{{ money(t.total, True) }}</dd></div>
+    {% if t.tax %}<div class="sh-quiet"><dt>Includes {{ t.tax_name }}</dt><dd>{{ money(t.tax) }}</dd></div>{% endif %}
+  </dl>
+  {% if t.code %}<form method="post" action="{{ base }}/checkout/{{ cart.id }}/code"><button class="sh-link" name="remove" value="1">Take off the code</button></form>
+  {% else %}<details class="sh-code"><summary>Have a code?</summary><form method="post" action="{{ base }}/checkout/{{ cart.id }}/code"><label class="sh-hide" for="code">Code</label><input id="code" name="code" maxlength="60" autocapitalize="characters" autocomplete="off"><button class="sh-btn sh-btn--plain">Use it</button></form></details>{% endif %}
+  <form method="post" class="sh-form">
+    <input type="hidden" name="total" value="{{ t.total }}">
+    {% for x in terms %}
+    <div class="sh-terms"><details><summary>{{ x.title }}</summary><div class="sh-prose">{{ markdown(x.body) }}</div></details>
+      <label class="sh-tick"><input type="checkbox" name="agree_{{ loop.index0 }}" value="1" required> <span>I agree to {{ x.title }}</span></label></div>
+    {% endfor %}
+    <div class="sh-pay">
+    {% if t.total == 0 %}<button class="sh-btn" name="with" value="free">Place the order</button>
+    {% else %}
+      {% if card %}<button class="sh-btn" name="with" value="stripe">Pay {{ money(t.total) }} by card</button>{% endif %}
+      {% if paypal %}<button class="sh-btn{% if card %} sh-btn--plain{% endif %}" name="with" value="paypal">Pay with PayPal</button>{% endif %}
+      {% if not card and not paypal %}<p class="sh-note">Payments aren't set up yet, so this can't be paid for just now.</p>{% endif %}
+    {% endif %}
+    </div>
+  </form>
+  <p class="sh-quiet sh-small">{% if t.total %}You'll pay on Stripe's or PayPal's own page. We never see your card. {% endif %}{% if look.privacy_url %}<a href="{{ look.privacy_url }}">How we look after your details</a>{% endif %}</p>
+</div>
+{% endblock %}

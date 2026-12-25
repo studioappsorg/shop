@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "bits.html" import picture %}
+{% block main %}
+{% set some_pictures = products|selectattr("picture")|list|length > 0 %}
+<div class="sh-wrap">
+  {% if look.intro %}<div class="sh-prose sh-intro">{{ markdown(look.intro) }}</div>{% else %}<h1>{{ business }}</h1>{% endif %}
+  {% if categories|length > 1 %}
+  <nav class="sh-cats" aria-label="Categories"><a href="{{ base }}/"{% if not category %} aria-current="page"{% endif %}>Everything</a>{% for c in categories %}<a href="{{ base }}/?category={{ c|urlencode }}"{% if c == category %} aria-current="page"{% endif %}>{{ c }}</a>{% endfor %}</nav>
+  {% endif %}
+  {% if not products %}<p class="sh-quiet">There's nothing for sale just now.</p>{% endif %}
+  <ul class="sh-grid" role="list">
+  {% for p in products %}
+    <li class="sh-card">
+      <a class="sh-card__link" href="{{ base }}/p/{{ p.slug }}">
+        {% if p.picture %}<span class="sh-card__pic">{{ picture(p.picture) }}</span>{% elif some_pictures %}<span class="sh-card__pic sh-card__pic--none" aria-hidden="true">{{ p.name[:1] }}</span>{% endif %}
+        <span class="sh-card__name">{{ p.name }}{% if p.label %} <span class="sh-tag">{{ p.label }}</span>{% endif %}</span>
+      </a>
+      {% if p.summary %}<p class="sh-quiet">{{ p.summary }}</p>{% endif %}
+      <p class="sh-price">{% if p.status == 'sold_out' %}Sold out{% elif p.join_url %}{% else %}{{ money(p.price) }}{% endif %}</p>
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+{% endblock %}

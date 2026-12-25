@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <h1>This link has run out</h1>
+  {% if sent %}<p role="status">We've emailed you a new one.</p>
+  {% else %}<p>To keep your order private, links to it last for 30 days. We can email you a new one.</p>
+  <form method="post" action="{{ base }}/order/{{ token }}/link"><button class="sh-btn">Email me a new link</button></form>{% endif %}
+</div>
+{% endblock %}

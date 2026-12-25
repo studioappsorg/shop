@@ -1,0 +1,14 @@
+{% macro picture(p, cls='', sizes='(min-width: 700px) 340px, 92vw', lazy=True) %}
+<img class="{{ cls }}{% if p.dark %} sh-light{% endif %}" src="{{ p.url }}" srcset="{{ p.srcset }}" sizes="{{ sizes }}" width="{{ p.width }}" height="{{ p.height }}" alt="{{ p.alt }}"{% if lazy %} loading="lazy"{% endif %}>
+{% if p.dark %}<img class="{{ cls }} sh-dark" src="{{ p.dark.url }}" srcset="{{ p.dark.srcset }}" sizes="{{ sizes }}" width="{{ p.dark.width }}" height="{{ p.dark.height }}" alt="{{ p.alt }}" loading="lazy">{% endif %}
+{% endmacro %}
+
+{% macro steps(steps, here, base, cart) %}
+<ol class="sh-steps" aria-label="Checkout">
+{% for s in steps %}
+  <li class="{% if s.key == here %}is-here{% elif s.done %}is-done{% endif %}"{% if s.key == here %} aria-current="step"{% endif %}>
+    {% if s.done and s.key != here %}<a href="{{ base }}/checkout/{{ cart.id }}/{{ s.path }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}

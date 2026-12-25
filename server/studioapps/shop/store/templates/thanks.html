@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  {% if order.paid_at %}<h1>Thank you</h1><p>Order {{ order.number }} is paid for. We've emailed {{ email }} a link to it.</p>
+  {% else %}<h1>Nearly there</h1><p>We're waiting to hear that your payment went through. It usually takes a few seconds, and we'll email {{ email }} as soon as we do.</p><p><a class="sh-btn" href="{{ base }}/thanks/{{ order.id }}">Check again</a></p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <h1>{% if new %}Thank you{% else %}Order {{ order.number }}{% endif %}</h1>
+  {% if new %}<p>Order {{ order.number }} is paid for. We've emailed you a link to this page.</p>{% else %}<p class="sh-quiet">{{ ctx.day(order.paid_at) }}</p>{% endif %}
+  {% if order.status == 'refunded' %}<p class="sh-note">This order has been refunded.</p>{% elif order.status == 'disputed' %}<p class="sh-note">This order is on hold while its payment is looked into.</p>{% endif %}
+  <ul class="sh-check" role="list">{% for i in items %}
+    <li><div class="sh-check__head"><strong>{{ i.row.name }}{% if i.row.quantity > 1 %} × {{ i.row.quantity }}{% endif %}</strong><span class="sh-state sh-state--{{ i.row.status }}">{{ {'waiting': 'On its way', 'making': 'Being made', 'ready': 'Ready', 'delivered': 'Done', 'refunded': 'Refunded'}[i.row.status] }}</span></div>
+      {% if i.files %}<ul class="sh-downloads" role="list">{% for f in i.files %}<li><a class="sh-btn sh-btn--plain" href="{{ base }}/order/{{ token }}/file/{{ f.id }}">Download {{ f.title }}</a></li>{% endfor %}</ul>
+      {% elif i.gifts %}{% for g in i.gifts %}<p>{% if g.state == 'unused' %}<a class="sh-btn sh-btn--plain" href="{{ base }}/order/{{ token }}/gift/{{ g.id }}">Open the gift card{% if g.recipient %} for {{ g.recipient }}{% endif %}</a>{% else %}Gift card{% if g.recipient %} for {{ g.recipient }}{% endif %}: {{ {'used': 'used', 'cancelled': 'cancelled', 'expired': 'run out'}[g.state] }}{% endif %}</p>{% endfor %}
+      {% elif i.row.status in ('waiting', 'making') or (i.row.status == 'delivered' and i.row.delivery_note) %}<p>{{ i.next }}</p>{% endif %}
+    </li>{% endfor %}
+  </ul>
+  <dl class="sh-totals">
+    {% if order.discount %}<div><dt>Code {{ order.code }}</dt><dd>−{{ money(order.discount) }}</dd></div>{% endif %}
+    <div class="sh-totals__all"><dt>Total</dt><dd>{{ money(order.total, True) }}</dd></div>
+    {% if order.tax %}<div class="sh-quiet"><dt>Includes {{ order.tax_name }}</dt><dd>{{ money(order.tax) }}</dd></div>{% endif %}
+    {% if order.refunded %}<div><dt>Refunded</dt><dd>{{ money(order.refunded) }}</dd></div>{% endif %}
+  </dl>
+  {% if order.invoice_url %}<p><a href="{{ order.invoice_url }}" target="_blank" rel="noopener">See your invoice</a></p>{% endif %}
+  {% if look.support_email %}<p class="sh-quiet">Something not right? <a href="mailto:{{ look.support_email }}?subject=Order%20{{ order.number }}">Email us</a>.</p>{% endif %}
+</div>
+{% endblock %}

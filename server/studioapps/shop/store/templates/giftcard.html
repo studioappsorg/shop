@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "bits.html" import picture as pic %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <div class="sh-giftcard">
+    {% if picture %}{{ pic(picture, 'sh-giftcard__pic', '480px', False) }}{% endif %}
+    <p class="sh-quiet">A gift{% if gift.recipient %} for {{ gift.recipient }}{% endif %}</p>
+    <h1>{{ gift.product }}</h1>
+    {% if gift.message %}<p class="sh-giftcard__words">{{ gift.message }}</p>{% endif %}
+    <p>To use it, go to<br><strong>{{ ctx.url }}/redeem</strong><br>and put in this code:</p>
+    <p class="sh-giftcard__code">{{ gift.code }}</p>
+    <p class="sh-quiet sh-small">Use it by {{ ctx.day(gift.expires_on) }}. {{ business }}</p>
+  </div>
+  <p class="sh-go sh-noprint"><button type="button" class="sh-btn" data-print hidden>Print it</button> <a href="{{ ctx.url }}/redeem?code={{ gift.code }}">A link to send them</a></p>
+</div>
+{% endblock %}

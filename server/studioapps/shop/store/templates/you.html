@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "bits.html" import steps as show_steps %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  {{ show_steps(steps, here, base, cart) }}
+  <h1>About you</h1>
+  <form method="post" class="sh-form" novalidate>
+    <div class="sh-field{% if wrong.name %} is-bad{% endif %}"><label for="name">Your name</label><input id="name" name="name" value="{{ name }}" autocomplete="name" maxlength="200">{% if wrong.name %}<p class="sh-bad">{{ wrong.name }}</p>{% endif %}</div>
+    <div class="sh-field{% if wrong.email %} is-bad{% endif %}"><label for="email">Your email address</label><p class="sh-quiet sh-small">We send your order here.</p><input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" maxlength="254">{% if wrong.email %}<p class="sh-bad">{{ wrong.email }}</p>{% endif %}</div>
+    <p class="sh-go"><button class="sh-btn">Next</button></p>
+  </form>
+</div>
+{% endblock %}

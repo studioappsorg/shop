@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "bits.html" import picture %}
+{% block head %}{% if p.summary %}<meta name="description" content="{{ p.summary }}">{% endif %}{% endblock %}
+{% block main %}
+<div class="sh-wrap">
+  <p class="sh-back"><a href="{{ base }}/">← All products</a></p>
+  <div class="sh-product{% if not p.pictures %} sh-product--plain{% endif %}">
+    {% if p.pictures %}
+    <div class="sh-pics" data-pics>
+      {% for x in p.pictures %}<a class="sh-pics__big" id="pic-{{ loop.index }}" href="{{ x.url }}" target="_blank" rel="noopener">{{ picture(x, sizes='(min-width: 800px) 540px, 92vw', lazy=not loop.first) }}</a>{% endfor %}
+      {% if p.pictures|length > 1 %}<div class="sh-pics__small">{% for x in p.pictures %}<a href="#pic-{{ loop.index }}" aria-label="Picture {{ loop.index }}"><img src="{{ x.small }}" alt="" loading="lazy" width="{{ x.width }}" height="{{ x.height }}"></a>{% endfor %}</div>{% endif %}
+    </div>
+    {% endif %}
+    <div class="sh-buy">
+      <h1>{{ p.name }}{% if p.label %} <span class="sh-tag">{{ p.label }}</span>{% endif %}</h1>
+      {% if p.summary %}<p class="sh-lead">{{ p.summary }}</p>{% endif %}
+      {% if p.join_url %}
+      <p><a class="sh-btn" href="{{ p.join_url }}">Join</a></p>
+      {% elif p.status == 'sold_out' %}
+      <p class="sh-price">{{ money(p.price) }}</p><p class="sh-note">Sold out just now.</p>
+      {% else %}
+      <p class="sh-price">{{ money(p.price, True) }}</p>
+      <form method="post" action="{{ base }}/add"><input type="hidden" name="product" value="{{ p.slug }}"><button class="sh-btn">Add to cart</button></form>
+      {% if p.asks %}<p class="sh-quiet sh-small">We'll ask what we need to make yours at the checkout.</p>{% endif %}
+      {% if p.note %}<p class="sh-quiet sh-small">{{ p.note }}</p>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+  {% if p.description %}<div class="sh-prose sh-about">{{ markdown(p.description) }}</div>{% endif %}
+  {% if p.sections %}<div class="sh-info">
+  {% for s in p.sections %}
+    <details{% if loop.first %} open{% endif %}><summary>{{ s.title }}</summary><div class="sh-info__body">
+    {% if s.kind == 'text' %}<div class="sh-prose">{{ markdown(s.content.body) }}</div>
+    {% elif s.kind == 'table' %}<div class="sh-scroll"><table class="sh-table">
+      {% if s.content.columns|select|list %}<thead><tr>{% for c in s.content.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>{% endif %}
+      <tbody>{% for r in s.content.rows %}<tr>{% for c in r %}{% if loop.first %}<th scope="row">{{ c }}</th>{% else %}<td>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody></table></div>
+      {% if s.content.note %}<p class="sh-quiet sh-small">{{ s.content.note }}</p>{% endif %}
+    {% else %}<ul class="sh-files">{% for f in s.content.files %}<li><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.title }}</a></li>{% endfor %}</ul>{% endif %}
+    </div></details>
+  {% endfor %}</div>{% endif %}
+</div>
+{% endblock %}

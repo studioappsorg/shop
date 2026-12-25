@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <h1>Use a gift code</h1>
+  <form method="post" action="{{ base }}/redeem" class="sh-form">
+    <div class="sh-field{% if wrong %} is-bad{% endif %}"><label for="code">The code on your gift card</label><input id="code" name="code" value="{{ code }}" maxlength="60" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH-JKLM" required>{% if wrong %}<p class="sh-bad" role="alert">{{ wrong }}</p>{% endif %}</div>
+    <p class="sh-go"><button class="sh-btn">Next</button></p>
+  </form>
+</div>
+{% endblock %}
