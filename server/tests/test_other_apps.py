@@ -162,7 +162,7 @@ def test_any_other_webhook(client: TestClient, auth: dict[str, str]) -> None:
 
 def connect_site(client: TestClient, auth: dict[str, str], **more: Any) -> dict[str, Any]:
     look = {"css": ":root{--ps-accent:#a50}", "before": '<header class="ps-header">Astrology Studio</header>',
-            "after": "<footer>© Astrology Studio</footer>", "attrs": 'data-theme="light"', "icon": ""}  # fmt: skip
+            "after": "<footer>© Astrology Studio</footer>", "attrs": 'data-theme="light"', "icon": "", "home": f"{SITE}/shop/"}  # fmt: skip
     r = client.put("/api/v1/sites", json={"url": f"{SITE}/", "name": "Astrology Studio", "look": look, **more}, headers=auth)  # fmt: skip
     assert r.status_code == 200, r.text
     result: dict[str, Any] = r.json()
@@ -191,6 +191,11 @@ def test_a_connected_website_has_a_cart_and_its_own_look(
     assert prices == {"mug": {"price": 1500, "price_text": "$15", "available": True}}
     page = client.get(cart["checkout"].replace("http://localhost:8080", "")).text
     assert "Astrology Studio</header>" in page and "--ps-accent:#a50" in page and "© Astrology Studio" in page
+    # Sent to a product by the website (without its script), it wears the same look, there and in the cart.
+    client.cookies.clear()
+    page = client.get(f"/store/p/mug?site={SITE}").text
+    assert "Astrology Studio</header>" in page and f'href="{SITE}/shop/"' in page
+    assert "Astrology Studio</header>" in client.post("/store/add", data={"product": "mug"}).text
     # Reached any other way, it's in the shop's own look.
     client.cookies.clear()
     assert "Astrology Studio" not in client.get("/store/").text

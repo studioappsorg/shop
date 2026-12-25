@@ -36,6 +36,7 @@ from ..errors import ProblemError
 from ..orders import At
 
 CART = "shop_cart"
+SITE = "shop_site"
 MODE = "shop_mode"
 HERE = Path(__file__).parent
 
@@ -99,7 +100,9 @@ class Ctx:
         self.look: Store = store(conn)
         self.currency = general(conn).currency
         self.site: sqlite3.Row | None = None
-        """The connected website this visit belongs to."""
+        """The connected website this visit belongs to: the one that sent them here, for the visit."""
+        self.sent_from = origin_of(request.query_params.get("site", ""))
+        self.from_site(self.sent_from or origin_of(request.cookies.get(SITE, "")))
 
     @property
     def url(self) -> str:
@@ -148,7 +151,7 @@ class Ctx:
         if look.get("before") is not None:
             return {
                 "own": False, "css": Markup(look["css"]), "before": Markup(look["before"]), "after": Markup(look["after"]),
-                "attrs": Markup(look.get("attrs") or ""), "icon": look.get("icon") or "",
+                "attrs": Markup(look.get("attrs") or ""), "icon": look.get("icon") or "", "home": look.get("home") or "",
             }  # fmt: skip
         return {
             "own": True, "logo": pictures.one(self.conn, self.look.logo, self.base),
@@ -161,7 +164,11 @@ class Ctx:
             markdown=self.markdown, mode=self.request.cookies.get(MODE, ""), **data,
         )  # fmt: skip
         origin = self.site["origin"] if self.site is not None else ""
-        return HTMLResponse(body, status, headers=headers(origin))
+        response = HTMLResponse(body, status, headers=headers(origin))
+        if self.sent_from and self.sent_from == origin:
+            response.set_cookie(SITE, origin, path=self.base or "/", httponly=True, samesite="lax",
+                                secure=self.settings.secure_cookies)  # fmt: skip
+        return response
 
     def go(self, path: str) -> RedirectResponse:
         return RedirectResponse(self.base + path, 303)

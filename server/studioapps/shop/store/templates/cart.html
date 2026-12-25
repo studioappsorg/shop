@@ -3,7 +3,7 @@
 <div class="sh-wrap sh-narrow">
   <h1>Your cart</h1>
   {% for name in gone %}<p class="sh-note" role="status">{{ name }} isn't for sale any more, so we took it out.</p>{% endfor %}
-  {% if not items %}<p>Your cart is empty.</p><p><a class="sh-btn" href="{{ ctx.site.origin if ctx.site else base }}/">Keep looking</a></p>
+  {% if not items %}<p>Your cart is empty.</p><p><a class="sh-btn" href="{{ shell.home or (ctx.site.origin if ctx.site else base) ~ '/' }}">Keep looking</a></p>
   {% else %}
   <ul class="sh-lines" role="list">{% for i in items %}
     <li>
@@ -16,7 +16,7 @@
     </li>{% endfor %}
   </ul>
   <dl class="sh-totals"><div class="sh-totals__all"><dt>Total</dt><dd>{{ money(t.total, True) }}</dd></div></dl>
-  <p class="sh-go"><a class="sh-btn" href="{{ base }}/checkout/{{ cart_id }}">Go to the checkout</a> <a href="{{ ctx.site.origin if ctx.site else base }}/">Keep looking</a></p>
+  <p class="sh-go"><a class="sh-btn" href="{{ base }}/checkout/{{ cart_id }}">Go to the checkout</a> <a href="{{ shell.home or (ctx.site.origin if ctx.site else base) ~ '/' }}">Keep looking</a></p>
   {% endif %}
 </div>
 {% endblock %}

@@ -3,7 +3,7 @@
 {% block head %}{% if p.summary %}<meta name="description" content="{{ p.summary }}">{% endif %}{% endblock %}
 {% block main %}
 <div class="sh-wrap">
-  <p class="sh-back"><a href="{{ base }}/">← All products</a></p>
+  <p class="sh-back"><a href="{{ shell.home or base ~ '/' }}">← All products</a></p>
   <div class="sh-product{% if not p.pictures %} sh-product--plain{% endif %}">
     {% if p.pictures %}
     <div class="sh-pics" data-pics>

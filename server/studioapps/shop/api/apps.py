@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request, Response
 from pydantic import Field
 
-from .. import audit, eventlist, events, netguard, products
+from .. import audit, eventlist, events, money, netguard, products
 from ..db import now, transaction
 from ..deps import Db, OwnerKey, OwnerReadKey, ReadKey, WriteKey, place_of
 from ..errors import ProblemError, not_found
@@ -144,6 +144,8 @@ class Look(Strict):
     after: Annotated[str, Field(max_length=500_000)] = ""
     attrs: Annotated[str, Field(max_length=500, pattern=r'^[a-z0-9 ="_-]*$')] = ""
     icon: Annotated[str, Field(max_length=200_000)] = ""
+    home: Annotated[str, Field(max_length=500, pattern=r"^(https?://\S+)?$")] = ""
+    """The website's own page of products, for "All products" and "Keep looking"."""
 
 
 class SiteIn(Strict):
@@ -212,5 +214,6 @@ def catalogue(request: Request, conn: Db, _: ReadKey, product: str = "") -> dict
     rows = products.on_sale(conn)
     if product:
         rows = [r for r in rows if product in (r["id"], r["slug"])]
-    return {"data": [products.public(conn, r, base) for r in rows], "currency": general(conn).currency, "store": base,
+    return {"data": [
+        {**products.public(conn, r, base), "price_text": money.words(r["price"], general(conn).currency, code=False)} for r in rows], "currency": general(conn).currency, "store": base,
             "categories": products.categories(conn)}  # fmt: skip

@@ -50,7 +50,7 @@ def add(
     ctx: C, product: Annotated[str, Form(max_length=100)], quantity: Annotated[int, Form(ge=1, le=99)] = 1
 ) -> Response:
     with transaction(ctx.conn):
-        cart_id = _own_cart(ctx) or carts.make(ctx.conn)
+        cart_id = _own_cart(ctx) or carts.make(ctx.conn, ctx.site["origin"] if ctx.site is not None else "")
         carts.add(ctx.conn, cart_id, products.get(ctx.conn, product), quantity)
     return remember(ctx, ctx.go("/cart"), cart_id)
 
