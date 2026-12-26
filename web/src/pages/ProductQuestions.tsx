@@ -1,4 +1,4 @@
-/** What buyers are asked about each one they buy: birth details, a message to add, anything. */
+/** What makes a product personalised: what buyers choose, type or send before it goes in their cart. */
 
 import { useState } from 'preact/hooks';
 import { api, type Question, type QuestionKind, type StartingSet } from '../api';
@@ -9,7 +9,7 @@ import type { Part } from './Product';
 
 const KIND: Record<QuestionKind, string> = {
   text: 'A line of writing', long: 'Longer writing', choice: 'Choose one', tick: 'A tick', number: 'A number', date: 'A date', time: 'A time',
-  place: 'A town or city (with its time zone)', email: 'An email address', phone: 'A phone number',
+  place: 'A town or city (with its time zone)', email: 'An email address', phone: 'A phone number', picture: 'A picture they send',
 };
 
 function keyFor(label: string, taken: string[]): string {
@@ -33,9 +33,9 @@ export function Questions({ product: p, reload }: Part) {
   };
   return (
     <section class="card form-card">
-      <div class="card__titlebar"><h2>Questions</h2><Button variant="primary" onClick={() => setEditing(-1)}>Add a question</Button></div>
+      <div class="card__titlebar"><h2>What buyers fill in</h2><Button variant="primary" onClick={() => setEditing(-1)}>Add a question</Button></div>
       {error && <Notice tone="error">{error}</Notice>}
-      <p class="muted small">{list.length ? 'Asked at the checkout, once for each one bought, so two people’s details never get mixed up. The answers are locked away, and deleted a while after delivery.' : 'Ask for what you need to make it: birth details, a name to print, a size. Leave this empty if you don’t need anything.'}</p>
+      <p class="muted small">{list.length ? 'Filled in on the product’s page before it goes in the cart, once for each one bought, so two people’s details never get mixed up. The answers are locked away, and deleted a while after delivery.' : 'Add something here to make this a personalised product: a colour and size, a name to print, a photo, a birth date. Leave it empty and it goes straight in the cart.'}</p>
       <ul class="plain-list">{list.map((q, n) => (
         <li key={q.key}>
           <span><strong>{q.label}</strong> {!q.required && <span class="muted small">optional</span>}<div class="muted small">{KIND[q.kind]}{q.kind === 'choice' && `: ${q.options.join(', ')}`}{q.unknown && ', or “I don’t know”'}</div></span>
@@ -51,7 +51,7 @@ export function Questions({ product: p, reload }: Part) {
           const s = starts.find((x) => x.id === e.currentTarget.value);
           if (s?.kind === 'questions') act(put([...list, ...s.content.filter((q) => !list.some((x) => x.key === q.key))]));
           e.currentTarget.value = '';
-        }}><option value="">Add a set of questions…</option>{starts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+        }}><option value="">Add a ready-made set…</option>{starts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
         {list.length > 1 && <button type="button" class="link-btn small" onClick={() => void saveSet()}>Save these as a set</button>}
       </div>
       {editing !== null && <Edit initial={list[editing]} onClose={() => setEditing(null)} onSave={async (q) => {

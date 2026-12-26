@@ -12,3 +12,53 @@
 {% endfor %}
 </ol>
 {% endmacro %}
+
+{# What's asked about something personalised, and who it's for. #}
+{% macro fields(questions, form, wrong, choose, sent, may_gift, base) %}
+    {% if may_gift %}
+    <fieldset class="sh-pick" data-for><legend>Who is it for?</legend>
+      <label><input type="radio" name="for" value="me"{% if form.get('for') != 'gift' %} checked{% endif %}> For me, or I have the details</label>
+      <label><input type="radio" name="for" value="gift"{% if form.get('for') == 'gift' %} checked{% endif %}> It's a gift: they'll fill it in themselves</label>
+    </fieldset>
+    <div class="sh-gift" data-gift>
+      <p class="sh-quiet">You'll get a gift card to print or send, with a code. It works for three years.</p>
+      <label class="sh-field"><span>Who it's for (optional)</span><input name="gift_to" maxlength="100" value="{{ form.get('gift_to', '') }}"></label>
+      <label class="sh-field"><span>A message for the card (optional)</span><textarea name="gift_message" rows="3" maxlength="500">{{ form.get('gift_message', '') }}</textarea></label>
+    </div>
+    {% endif %}
+    <div data-mine>
+    {% for q in questions %}
+    {% set v = form.get(q.key, '') %}{% set bad = wrong.get(q.key) %}{% set id = 'q-' ~ q.key %}
+    {% if q.kind == 'tick' %}
+    <div class="sh-field"><label class="sh-tick"><input type="checkbox" name="{{ q.key }}" value="1"{% if v %} checked{% endif %}> <span>{{ q.label }}</span></label>{% if bad %}<p class="sh-bad">{{ bad }}</p>{% endif %}</div>
+    {% else %}
+    <div class="sh-field{% if bad %} is-bad{% endif %}">
+      <label id="{{ id }}-label"{% if not (q.kind == 'choice' and q.required and q.options|length <= 10) %} for="{{ id }}"{% endif %}>{{ q.label }}{% if not q.required %} <span class="sh-quiet">(optional)</span>{% endif %}</label>
+      {% if q.help %}<p class="sh-quiet sh-small" id="{{ id }}-help">{{ q.help }}</p>{% endif %}
+      {% if q.kind == 'long' %}<textarea id="{{ id }}" name="{{ q.key }}" rows="4" maxlength="{{ q.limit }}">{{ v }}</textarea>
+      {% elif q.kind == 'choice' and q.required and q.options|length <= 10 %}
+        <div class="sh-opts" role="radiogroup" aria-labelledby="{{ id }}-label">{% for o in q.options %}<label class="sh-opt"><input type="radio" name="{{ q.key }}" value="{{ o }}"{% if o == v %} checked{% endif %}><span>{{ o }}</span></label>{% endfor %}</div>
+      {% elif q.kind == 'picture' %}
+        <div class="sh-photo" data-photo>
+          {% if q.key in sent %}<input type="hidden" name="{{ q.key }}" value="{{ v }}">{% endif %}
+          <img {% if q.key in sent %}src="{{ base }}/given/{{ v }}" alt="{{ sent[q.key] }}"{% else %}alt="" hidden{% endif %}>
+          <input id="{{ id }}" type="file" name="{{ q.key }}" accept="image/jpeg,image/png,image/webp"{% if q.help %} aria-describedby="{{ id }}-help"{% endif %}>
+          {% if q.key in sent %}<p class="sh-quiet sh-small">We have {{ sent[q.key] }}. Choose another to change it.</p>{% endif %}
+        </div>
+      {% elif q.kind == 'choice' %}<select id="{{ id }}" name="{{ q.key }}"><option value="">Choose…</option>{% for o in q.options %}<option{% if o == v %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+      {% elif q.kind == 'place' %}
+        <div class="sh-place" data-place><input id="{{ id }}" name="{{ q.key }}" value="{{ v }}" autocomplete="off" maxlength="{{ q.limit }}" placeholder="Start typing a town"></div>
+        {% if q.key in choose %}
+          {% if choose[q.key] %}<fieldset class="sh-pick sh-pick--places"><legend>Which one is it?</legend>{% for p in choose[q.key] %}<label><input type="radio" name="{{ q.key }}_pick" value="{{ p.label }}" data-pick="{{ id }}"> {{ p.label }}{% if not p.short %} <span class="sh-quiet">{{ p.time_zone }}</span>{% endif %}</label>{% endfor %}
+          <label><input type="checkbox" name="{{ q.key }}_as_typed" value="{{ v }}"> None of these: use what I typed</label></fieldset>
+          {% else %}<div class="sh-note" role="alert"><p>We couldn't find that town. Check the spelling, or try the nearest larger town.</p><label class="sh-tick"><input type="checkbox" name="{{ q.key }}_as_typed" value="{{ v }}"> <span>It's right: use what I typed, and we'll check it</span></label></div>{% endif %}
+        {% endif %}
+      {% else %}<input id="{{ id }}" name="{{ q.key }}" value="{{ v }}" type="{{ {'date': 'date', 'time': 'time', 'email': 'email', 'phone': 'tel'}.get(q.kind, 'text') }}"{% if q.kind == 'number' %} inputmode="decimal"{% endif %}{% if q.kind in ('text',) %} maxlength="{{ q.limit }}"{% endif %}{% if q.help %} aria-describedby="{{ id }}-help"{% endif %}>
+        {% if q.kind == 'time' and q.unknown %}<label class="sh-tick"><input type="checkbox" name="{{ q.key }}_unknown" value="1"{% if form.get(q.key ~ '_unknown') %} checked{% endif %} data-unknown="{{ id }}"> <span>I don't know the time</span></label>{% endif %}
+      {% endif %}
+      {% if bad %}<p class="sh-bad">{{ bad }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+    </div>
+{% endmacro %}

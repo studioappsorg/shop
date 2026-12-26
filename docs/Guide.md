@@ -4,14 +4,26 @@ The first time you open Shop it takes you through the first steps. You can go ba
 
 ## A product
 
-1. **Products > Add a product.** Say what kind it is: that puts the right questions and information in it.
+1. **Products > Add a product.** Say what kind it is. For a **Personalised product**, tick what buyers give you: birth details, a date of birth, a colour and size, their own picture, a name and message. Tick more than one if you need to.
 2. Go through its tabs from left to right:
    - **Pictures.** The first is the main one. Add a dark version if a picture looks wrong in dark mode.
    - **Description.** As long as you like.
    - **Information.** Headed sections under the description. Empty ones aren't shown.
-   - **Questions.** What you need from the buyer, asked for each one they buy.
+   - **Personalise.** What buyers fill in before it goes in their cart, once for each one they buy. Change the colours and sizes to yours, or write your own questions. Leave it empty for an ordinary product.
    - **Delivery.** A download, made to order, access in Members, or arranged by you.
 3. Press **Put it on sale**. Its address is at the top.
+
+## Personalised products
+
+| To sell | Tick | How they get it |
+|---|---|---|
+| An astrology report | Birth details | A file you make |
+| A numerology reading | Date of birth only | A file you make |
+| A T-shirt with your design | Colour and size | You post it |
+| A T-shirt with their photo | Colour and size, Their own picture | You post it |
+| An engraved gift | Name and message to add | You post it |
+
+Use a set again for other products with **Save these as a set**. Every choice costs the same: for a size that costs more, make a second product.
 
 ## Payments
 

@@ -80,6 +80,20 @@
       set();
     });
 
+    // The picture they've chosen, so they can see it's the right one.
+    all('[data-photo]').forEach(function (box) {
+      var file = box.querySelector('input[type=file]'), img = box.querySelector('img');
+      file.addEventListener('change', function () {
+        if (!file.files[0]) return;
+        img.src = URL.createObjectURL(file.files[0]);
+        img.alt = file.files[0].name;
+        img.hidden = false;
+      });
+    });
+    // After something's missing, the first thing to put right comes into view.
+    var bad = document.querySelector('.is-bad, .sh-pick--places');
+    if (bad) bad.scrollIntoView({ block: 'center' });
+
     // One of the towns offered goes in the box.
     all('[data-pick]').forEach(function (r) {
       r.addEventListener('change', function () { document.getElementById(r.dataset.pick).value = r.value; });

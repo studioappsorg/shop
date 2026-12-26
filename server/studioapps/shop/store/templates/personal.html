@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "bits.html" import picture, fields %}
+{% block main %}
+<div class="sh-wrap sh-narrow">
+  <p class="sh-back"><a href="{{ back }}">← Back</a></p>
+  <div class="sh-one">
+    {% if p.pictures %}<div class="sh-one__pic">{{ picture(p.pictures[0], sizes='8rem', lazy=False) }}</div>{% endif %}
+    <div><h1>{{ p.name }}</h1>{% if p.status == 'live' %}<p class="sh-price">{{ money(p.price, True) }}</p>{% endif %}</div>
+  </div>
+  {% if p.status == 'live' and not p.join_url %}
+  {% if wrong or choose %}<p class="sh-note sh-note--bad" role="alert">Something's missing or needs changing below.</p>{% endif %}
+      <form method="post" action="{{ base }}/add" class="sh-form" enctype="multipart/form-data" novalidate><input type="hidden" name="product" value="{{ p.slug }}">
+        {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+        {% if questions %}{{ fields(questions, form, wrong, choose, sent, p.giftable, base) }}{% endif %}
+        {% if questions and p.delivery == 'arranged' %}<div class="sh-field sh-many"><label for="many">How many</label><input id="many" type="number" name="quantity" min="1" max="{{ p.most or 99 }}" value="{{ form.get('quantity') or 1 }}" inputmode="numeric"></div>{% endif %}
+        <p class="sh-go"><button class="sh-btn">Add to cart</button> <a href="{{ back }}">Cancel</a></p></form>
+  {% if p.note %}<p class="sh-quiet sh-small">{{ p.note }}</p>{% endif %}
+  {% else %}<p class="sh-note">Sold out just now.</p>{% endif %}
+</div>
+{% endblock %}

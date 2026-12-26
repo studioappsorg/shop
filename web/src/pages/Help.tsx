@@ -17,7 +17,8 @@ import { PageHeader } from '../ui';
 function questions(hub: boolean): Array<[string, ComponentChildren]> {
   return [
     ['How do people buy something?', <>Put the product on sale, then share its address from the top of its page. Or connect your website under <Link href="/settings?tab=apps">Settings, Connections</Link>, and your products and cart are part of it.</>],
-    ['How do I ask for birth details?', <>Open the product, choose Questions, then Add a set of questions and Birth details. Buyers choose their town from a list, so you get its position and time zone too.</>],
+    ['How do I sell something personalised?', <>Add a product and choose Personalised product, then tick what buyers give you: birth details, a colour and size, a photo, a message. Change it, or write your own questions, under Personalise. Buyers fill it in before it goes in their cart.</>],
+    ['Do birth places come with a time zone?', <>Yes. Buyers choose their town from a list, so you get its position and time zone too.</>],
     ['How do I send a finished report?', <>Open the order and drop the file on it. The buyer is emailed a private link straight away. A connected report maker can do this for you.</>],
     ['Who can see what buyers told me?', <>Only the people who work here. Their answers are locked in the database, each time an order is opened is noted, and they’re deleted a while after delivery. Settings, Shop, Selling says how long.</>],
     ['How do I add nutrition or terms?', <>Open the product and choose Information. Add a section: writing, a table or files. Tick “Buyers must agree” for terms.</>],

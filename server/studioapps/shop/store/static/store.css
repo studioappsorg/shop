@@ -130,6 +130,24 @@
 :root[data-theme='dark'] .sh-bad { color: #ff9d94; }
 .sh-field > label.sh-tick, .sh-tick { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.6rem 0 0; font-weight: 400; cursor: pointer; }
 .sh-main :is(input[type=checkbox], input[type=radio]) { width: 1.2rem; height: 1.2rem; margin: 0.2rem 0 0; flex: none; accent-color: var(--ps-accent); }
+.sh-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sh-field .sh-opt { position: relative; margin: 0; font-weight: 400; cursor: pointer; }
+.sh-main .sh-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sh-opt span { display: grid; place-items: center; min-width: 2.9rem; min-height: 2.75rem; padding: 0.4em 0.95em; border: 1px solid color-mix(in oklab, var(--ps-text) 45%, var(--ps-border)); border-radius: 8px; background: var(--ps-surface); }
+.sh-opt:hover span { border-color: var(--ps-text); }
+.sh-opt input:checked + span { border-color: var(--ps-accent); box-shadow: 0 0 0 1px var(--ps-accent); background: color-mix(in oklab, var(--ps-accent) 14%, var(--ps-surface)); font-weight: 650; }
+.sh-opt input:focus-visible + span { outline: 2px solid var(--ps-accent); outline-offset: 2px; }
+.sh-field.is-bad .sh-opt span { border-color: #c2453b; }
+.sh-photo { display: grid; gap: 0.6rem; justify-items: start; }
+.sh-photo img { max-height: 14rem; width: auto; border: 1px solid var(--ps-border); border-radius: 8px; }
+.sh-photo img[hidden] { display: none; }
+.sh-main .sh-many input { width: 6rem; }
+.sh-one { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.6rem; }
+.sh-one h1, .sh-one .sh-price { margin: 0; }
+.sh-one__pic { flex: 0 0 8rem; }
+.sh-one__pic img { max-height: 8rem; width: auto; margin-inline: auto; border-radius: 8px; }
+.sh-buy .sh-form { margin-top: 1.2rem; }
+.sh-main .sh-lines .sh-told { margin: 0.2rem 0 0; font-size: 0.95rem; overflow-wrap: anywhere; }
 .sh-pick { margin: 0 0 1.25rem; padding: 0.4rem 1rem 0.8rem; border: 1px solid var(--ps-border); border-radius: 8px; }
 .sh-pick legend { padding: 0 0.4rem; font-weight: 600; }
 .sh-pick label { display: flex; gap: 0.6rem; padding: 0.35rem 0; cursor: pointer; }

@@ -50,7 +50,7 @@ def step(client: TestClient, where: str) -> str:
 def fill(client: TestClient, answers: dict[str, str] = SAM, email: str = "sam@example.com") -> str:
     """From the cart to the last page, answering everything. Returns the checkout's path."""
     page = client.get("/store/cart").text
-    start = re.search(r'href="(/store/checkout/[^"]+)"', page)
+    start = re.search(r'href="(/store/checkout/[^"/]+)"', page)
     assert start, page
     path = start.group(1)
     at = step(client, client.get(path, follow_redirects=False).headers["location"])
@@ -91,15 +91,17 @@ def test_two_reports_with_different_birth_details_in_one_order(
     client: TestClient, auth: dict[str, str], product: Callable[..., Any], stripe: pretend.Stripe, settings: Settings
 ) -> None:
     product(delivery="made", questions=BIRTH)
-    for _ in range(2):
-        assert client.post("/store/add", data={"product": "natal-report"}).status_code == 200
-    path = re.search(r"/store/checkout/[^\"]+", client.get("/store/cart").text)
-    assert path
-    checkout = path.group(0)
-    first = step(client, client.get(checkout, follow_redirects=False).headers["location"])
-    second = step(client, client.post(first, data=SAM, follow_redirects=False).headers["location"])
+    r = client.post("/store/add", data={"product": "natal-report"})
+    assert r.status_code == 422 and "This is needed" in r.text  # it's filled in before it's in the cart
+    assert "Your cart is empty" in client.get("/store/cart").text
+    assert client.post("/store/add", data={"product": "natal-report", **SAM}).status_code == 200
     alex = {**SAM, "name": "Alex", "birth_time": "", "birth_time_unknown": "1", "birth_place": "Perth, Scotland, GB"}
-    you = step(client, client.post(second, data=alex, follow_redirects=False).headers["location"])
+    cart = client.post("/store/add", data={"product": "natal-report", **alex}).text
+    assert "Sam · 14 March 1985 · 06:42" in cart and "Alex · 14 March 1985 · Not known" in cart
+    path = re.search(r'href="(/store/checkout/[^"/]+)"', cart)
+    assert path
+    checkout = path.group(1)
+    you = step(client, client.get(checkout, follow_redirects=False).headers["location"])
     assert you.endswith("/you")
     client.post(you, data={"email": "Sam@Example.com", "name": "Sam Lee"})
     page = client.get(f"{checkout}/pay").text
@@ -126,7 +128,7 @@ def test_answers_are_sealed_and_go_in_time(
     client: TestClient, auth: dict[str, str], product: Callable[..., Any], stripe: pretend.Stripe, settings: Settings
 ) -> None:
     product(delivery="made", questions=BIRTH)
-    client.post("/store/add", data={"product": "natal-report"})
+    client.post("/store/add", data={"product": "natal-report", **SAM})
     session = stripe.pay(pay(client, fill(client)).headers["location"])
     pretend.stripe_says(client, "checkout.session.completed", session)
     raw = b"".join(p.read_bytes() for p in default_account(settings).folder.glob("shop.db*"))
@@ -146,7 +148,7 @@ def test_a_report_made_by_hand_and_refunded(
     client: TestClient, auth: dict[str, str], product: Callable[..., Any], stripe: pretend.Stripe, settings: Settings
 ) -> None:
     product(delivery="made", questions=BIRTH)
-    client.post("/store/add", data={"product": "natal-report"})
+    client.post("/store/add", data={"product": "natal-report", **SAM})
     pretend.stripe_says(client, "checkout.session.completed", stripe.pay(pay(client, fill(client)).headers["location"]))
     assert client.get("/api/v1/dashboard", headers=auth).json()["figures"]["to_do"] == 1
     order = latest(client, auth)
@@ -275,20 +277,14 @@ def test_a_town_that_isnt_clear(
     client: TestClient, auth: dict[str, str], product: Callable[..., Any], stripe: pretend.Stripe
 ) -> None:
     product(delivery="made", questions=BIRTH)
-    client.post("/store/add", data={"product": "natal-report"})
-    path = re.search(r"/store/checkout/[^\"]+", client.get("/store/cart").text)
-    assert path
-    at = step(client, client.get(path.group(0), follow_redirects=False).headers["location"])
-    r = client.post(at, data={**SAM, "birth_place": "Perth"})
+    at, given = "/store/add", {"product": "natal-report", **SAM}
+    r = client.post(at, data={**given, "birth_place": "Perth"})
     assert r.status_code == 422 and "Which one is it?" in r.text and "Perth WA, AU" in r.text
-    r = client.post(at, data={**SAM, "birth_place": "Nowhereville Creek"})
+    r = client.post(at, data={**given, "birth_place": "Nowhereville Creek"})
     assert "couldn't find that town" in r.text
-    r = client.post(at, data={**SAM, "birth_place": "Nowhereville Creek", "birth_place_as_typed": "Nowhereville Creek"}, follow_redirects=False)  # fmt: skip
+    r = client.post(at, data={**given, "birth_place": "Nowhereville Creek", "birth_place_as_typed": "Nowhereville Creek"}, follow_redirects=False)  # fmt: skip
     assert r.status_code == 303
-    client.post(step(client, r.headers["location"]), data={"email": "sam@example.com", "name": "Sam"})
-    pretend.stripe_says(
-        client, "checkout.session.completed", stripe.pay(pay(client, path.group(0)).headers["location"])
-    )
+    pretend.stripe_says(client, "checkout.session.completed", stripe.pay(pay(client, fill(client)).headers["location"]))
     order = latest(client, auth)
     item = order["items"][0]
     assert item["check_place"]
@@ -323,9 +319,9 @@ def test_a_gift_bought_and_used_by_someone_else(
     client: TestClient, auth: dict[str, str], product: Callable[..., Any], stripe: pretend.Stripe, settings: Settings
 ) -> None:
     product(delivery="made", questions=BIRTH, giftable=True)
-    client.post("/store/add", data={"product": "natal-report"})
     gift = {"for": "gift", "gift_to": "Alex", "gift_message": "Happy birthday"}
-    session = stripe.pay(pay(client, fill(client, gift)).headers["location"])
+    assert "A gift for Alex" in client.post("/store/add", data={"product": "natal-report", **gift}).text
+    session = stripe.pay(pay(client, fill(client)).headers["location"])
     pretend.stripe_says(client, "checkout.session.completed", session)
     assert latest(client, auth)["status"] == "completed"  # nothing to make until it's used
     page = client.get(buyers_link(settings)).text

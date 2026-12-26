@@ -881,6 +881,15 @@ label.link-btn { cursor: pointer; }
 .kind.is-active { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
 .kind input { margin-top: 4px; width: auto; }
 .kind small { display: block; }
+.picks { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.picks legend { font-weight: 600; margin-bottom: 6px; padding: 0; color: var(--ui-label); }
+.picks small { grid-column: 1 / -1; }
+.pick { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: 8px; font-weight: 400; cursor: pointer; }
+.pick:hover { background: var(--ui-surface-hover); }
+.pick.is-active { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.pick input { width: auto; margin: 0; }
+.sent-picture { display: inline-grid; gap: 4px; justify-items: start; }
+.sent-picture img { max-width: 220px; max-height: 180px; border: 1px solid var(--ui-border); border-radius: 8px; }
 
 .grid-editor { overflow-x: auto; }
 .grid-editor table { border-collapse: collapse; width: 100%; }
