@@ -42,6 +42,17 @@ def forget(database: Path) -> None:
     _keys.pop(str(database.with_name(KEY_FILE)), None)
 
 
+def seal_bytes(conn: sqlite3.Connection, value: bytes) -> bytes:
+    return _box(conn).encrypt(value)
+
+
+def unseal_bytes(conn: sqlite3.Connection, sealed: bytes) -> bytes | None:
+    try:
+        return _box(conn).decrypt(sealed)
+    except InvalidToken:
+        return None
+
+
 def seal(conn: sqlite3.Connection, value: Any) -> str:
     return _box(conn).encrypt(json.dumps(value).encode()).decode()
 

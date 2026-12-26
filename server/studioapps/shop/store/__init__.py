@@ -159,12 +159,16 @@ class Ctx:
         }  # fmt: skip
 
     def page(self, template: str, status: int = 200, **data: Any) -> HTMLResponse:
+        said = self.request.query_params.get("mode", "")  # the website's visitor had chosen light or dark
+        said = said if said in ("light", "dark") else ""
         body = env.get_template(template).render(
             ctx=self, base=self.base, look=self.look, business=self.business, shell=self.shell, money=self.money,
-            markdown=self.markdown, mode=self.request.cookies.get(MODE, ""), **data,
+            markdown=self.markdown, mode=said or self.request.cookies.get(MODE, ""), **data,
         )  # fmt: skip
         origin = self.site["origin"] if self.site is not None else ""
         response = HTMLResponse(body, status, headers=headers(origin))
+        if said:
+            response.set_cookie(MODE, said, max_age=30 * 86400, path=self.base or "/", samesite="lax", secure=self.settings.secure_cookies)  # fmt: skip
         if self.sent_from and self.sent_from == origin:
             response.set_cookie(SITE, origin, path=self.base or "/", httponly=True, samesite="lax",
                                 secure=self.settings.secure_cookies)  # fmt: skip
@@ -182,7 +186,7 @@ def headers(site: str = "") -> dict[str, str]:
         "Referrer-Policy": "same-origin",
         "X-Robots-Tag": "noindex" if site else "all",
         "Content-Security-Policy": (
-            f"default-src 'self'; img-src 'self' https: data:{there}; style-src 'self' 'unsafe-inline'; font-src 'self' data:{there};"
+            f"default-src 'self'; img-src 'self' https: data: blob:{there}; style-src 'self' 'unsafe-inline'; font-src 'self' data:{there};"
             " script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self';"
             f" form-action 'self'{there} https://checkout.stripe.com https://www.paypal.com https://www.sandbox.paypal.com"
         ),

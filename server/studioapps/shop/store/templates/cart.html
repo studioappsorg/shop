@@ -8,11 +8,12 @@
   <ul class="sh-lines" role="list">{% for i in items %}
     <li>
       {% if i.picture %}<img class="sh-lines__pic" src="{{ i.picture.small }}" alt="" width="{{ i.picture.width }}" height="{{ i.picture.height }}">{% endif %}
-      <div class="sh-lines__name"><strong>{{ i.name }}</strong><br><span class="sh-quiet">{{ money(i.price) }}{% if i.quantity > 1 %} each{% endif %}</span></div>
-      <form method="post" action="{{ base }}/cart" class="sh-lines__n"><input type="hidden" name="product" value="{{ i.slug }}">
+      <div class="sh-lines__name"><strong>{{ i.name }}</strong><br><span class="sh-quiet">{{ money(i.price) }}{% if i.quantity > 1 %} each{% endif %}</span>
+        {% if i.personal %}<p class="sh-told">{% if i.about %}{{ i.about }}{% elif not i.filled %}We'll ask for its details at the checkout{% endif %} <a href="{{ base }}/checkout/{{ cart_id }}/item/{{ i.line }}?back=cart">{{ 'Change' if i.filled else 'Fill in' }}<span class="sh-hide"> the details for {{ i.name }}</span></a></p>{% endif %}</div>
+      {% if i.counted %}<form method="post" action="{{ base }}/cart" class="sh-lines__n"><input type="hidden" name="product" value="{{ i.slug }}">{% if i.personal %}<input type="hidden" name="line" value="{{ i.line }}">{% endif %}
         <label class="sh-hide" for="n-{{ loop.index }}">How many of {{ i.name }}</label><input id="n-{{ loop.index }}" type="number" name="quantity" min="0" max="99" value="{{ i.quantity }}" inputmode="numeric" data-auto>
-        <button class="sh-link" data-quiet>Change</button></form>
-      <form method="post" action="{{ base }}/cart"><input type="hidden" name="product" value="{{ i.slug }}"><input type="hidden" name="quantity" value="0"><button class="sh-link" aria-label="Remove {{ i.name }}">Remove</button></form>
+        <button class="sh-link" data-quiet>Change</button></form>{% endif %}
+      <form method="post" action="{{ base }}/cart"><input type="hidden" name="product" value="{{ i.slug }}">{% if i.personal %}<input type="hidden" name="line" value="{{ i.line }}">{% endif %}<input type="hidden" name="quantity" value="0"><button class="sh-link" aria-label="Remove {{ i.name }}">Remove</button></form>
     </li>{% endfor %}
   </ul>
   <dl class="sh-totals"><div class="sh-totals__all"><dt>Total</dt><dd>{{ money(t.total, True) }}</dd></div></dl>

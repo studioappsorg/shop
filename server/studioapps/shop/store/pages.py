@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from .. import billing, codes, emails, orders, paypal, pictures, places, products, storage
 from ..db import transaction
 from ..errors import ProblemError
-from . import CART, C, routes, slow_down
+from ..questions import Question
+from . import CART, C, origin_of, routes, slow_down
 
 
 def _shown(ctx: C, slug: str) -> tuple[sqlite3.Row, dict[str, Any]]:
@@ -35,9 +36,35 @@ def home(ctx: C, category: str = "") -> Response:
 
 
 @routes.get("/p/{slug}")
-def product(ctx: C, slug: str) -> Response:
-    _, shown = _shown(ctx, slug)
-    return ctx.page("product.html", p=shown, title=shown["name"])
+def product(ctx: C, slug: str, back: str = "", cart: str = "") -> Response:
+    """`back`: a website's page they'll go back to once it's filled in. `cart`: that website's cart,
+    which counts only when the website itself sent them, so a link in an email can't slip someone
+    into another person's cart."""
+    from .buying import remember, safe_back
+
+    back = safe_back(ctx, back)
+    response = product_page(ctx, slug, back)
+    if back and cart and ctx.site is not None and origin_of(ctx.request.headers.get("referer", "")) == ctx.site["origin"]:  # fmt: skip
+        if ctx.conn.execute("SELECT 1 FROM carts WHERE id = ? AND order_id IS NULL", (cart,)).fetchone():
+            remember(ctx, response, cart)
+    return response
+
+
+def product_page(
+    ctx: C, slug: str, back: str = "", form: dict[str, str] | None = None, wrong: dict[str, str] | None = None,
+    choose: dict[str, list[dict[str, Any]]] | None = None,
+) -> Response:  # fmt: skip
+    """A product. Something personalised has its questions beside Add to cart; someone who's just come
+    from its page on a website gets only those."""
+    from .buying import pictures_kept
+
+    row, shown = _shown(ctx, slug)
+    asked = [Question(**q) for q in json.loads(row["questions"])]
+    form = form or {}
+    return ctx.page(
+        "personal.html" if back and asked else "product.html", 422 if wrong or choose else 200, p=shown, title=shown["name"],
+        questions=asked, form=form, wrong=wrong or {}, choose=choose or {}, sent=pictures_kept(ctx, asked, form), back=back,
+    )  # fmt: skip
 
 
 @routes.get("/pic/{picture_id}/{name}")

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 26 December 2026
+
+- **Personalised products.** Astrology report was one kind of product; now anything can ask buyers to
+  choose or tell you something: a T-shirt's colour and size, a photo to print, a birth date for a
+  numerology reading, full birth details. Add a product, choose Personalised product, and tick what
+  buyers give you. Change any of it, or write your own questions, under Personalise.
+- **Filled in before it goes in the cart,** not at the checkout, so nobody has to remember what each
+  thing was. The cart says which is which ("Navy · XL", or a name), with Change beside each.
+- **A picture they send:** a new kind of question. JPEG, PNG or WebP up to 20 MB, kept just as it was
+  sent, locked like every other answer, and deleted with them.
+- Choices are buttons rather than a list, with ten or fewer. Things you post have a How many box.
+- What's typed is kept for a week if it isn't paid for (it was a day). After that the checkout asks
+  again.
+- From a Pages website (0.48), the page to fill in wears the site's design and light or dark, then goes
+  back to where they were with the cart open.
+
 ## 0.1.0 — 25 December 2026
 
 The first version: a shop that works on its own, behind StudioHub, or as part of a Pages website.

@@ -25,6 +25,8 @@ class Line(Strict):
     product: Annotated[str, Field(min_length=1, max_length=100)]
     """Its web name or id."""
     quantity: Annotated[int, Field(ge=0, le=99)] = 1
+    line: Annotated[str, Field(max_length=60)] = ""
+    """One personalised thing in the cart, by its line."""
 
 
 class NewCart(Strict):
@@ -84,39 +86,43 @@ def prices(ctx: C, ids: str = "") -> Response:
 
 
 @routes.post("/api/carts")
-def new_cart(ctx: C, body: NewCart) -> Response:
+def new_cart(ctx: C, body: NewCart, lines: bool = False) -> Response:
     def work() -> dict[str, Any]:
         slow_down(ctx, "cart", 120, 60)
         with transaction(ctx.conn):
             cart_id = carts.make(ctx.conn, _allowed(ctx))
             for line in body.items:
                 carts.add(ctx.conn, cart_id, products.get(ctx.conn, line.product), line.quantity)
-        return carts.public(ctx.conn, cart_id, ctx.url)
+        return carts.public(ctx.conn, cart_id, ctx.url, lines)
 
     return _safely(ctx, work, 201)
 
 
 @routes.get("/api/carts/{cart_id}")
-def read_cart(ctx: C, cart_id: str) -> Response:
-    return _safely(ctx, lambda: carts.public(ctx.conn, cart_id, ctx.url))
+def read_cart(ctx: C, cart_id: str, lines: bool = False) -> Response:
+    """With `lines`, each personalised thing is a line of its own."""
+    return _safely(ctx, lambda: carts.public(ctx.conn, cart_id, ctx.url, lines))
 
 
 @routes.post("/api/carts/{cart_id}/items")
-def add_item(ctx: C, cart_id: str, body: Line) -> Response:
+def add_item(ctx: C, cart_id: str, body: Line, lines: bool = False) -> Response:
     """Add some more of a product."""
-    return _safely(ctx, lambda: _change(ctx, cart_id, body, True))
+    return _safely(ctx, lambda: _change(ctx, cart_id, body, True, lines))
 
 
 @routes.put("/api/carts/{cart_id}/items")
-def set_item(ctx: C, cart_id: str, body: Line) -> Response:
+def set_item(ctx: C, cart_id: str, body: Line, lines: bool = False) -> Response:
     """How many of a product there should be. None takes it out."""
-    return _safely(ctx, lambda: _change(ctx, cart_id, body, False))
+    return _safely(ctx, lambda: _change(ctx, cart_id, body, False, lines))
 
 
-def _change(ctx: Ctx, cart_id: str, body: Line, more: bool) -> dict[str, Any]:
+def _change(ctx: Ctx, cart_id: str, body: Line, more: bool, by_line: bool) -> dict[str, Any]:
     if carts.get(ctx.conn, cart_id)["order_id"]:
         raise ProblemError(404, "no-cart", "That cart has been paid for")
     with transaction(ctx.conn):
-        product = products.get(ctx.conn, body.product)
-        (carts.add if more else carts.set_quantity)(ctx.conn, cart_id, product, body.quantity)
-    return carts.public(ctx.conn, cart_id, ctx.url)
+        if body.line and not more:
+            carts.set_line(ctx.conn, cart_id, body.line, body.quantity)
+        else:
+            product = products.get(ctx.conn, body.product)
+            (carts.add if more else carts.set_quantity)(ctx.conn, cart_id, product, body.quantity)
+    return carts.public(ctx.conn, cart_id, ctx.url, by_line)

@@ -115,7 +115,7 @@ export interface Section {
 export interface ProductSection extends Section { shared_id: string | null }
 export interface SharedSection extends Section { id: string; products: number }
 
-export type QuestionKind = 'text' | 'long' | 'choice' | 'tick' | 'number' | 'date' | 'time' | 'place' | 'email' | 'phone';
+export type QuestionKind = 'text' | 'long' | 'choice' | 'tick' | 'number' | 'date' | 'time' | 'place' | 'email' | 'phone' | 'picture';
 export interface Question {
   key: string; label: string; kind: QuestionKind; help: string; required: boolean; options: string[]; unknown: boolean; most: number;
 }
@@ -126,7 +126,7 @@ export type StartingSet =
 
 export interface ProductBrief {
   id: string; slug: string; name: string; summary: string; category: string; label: string; price: number; status: Status;
-  delivery: Delivery; join_url: string; picture: ProductPicture | null; position: number; sold: number;
+  delivery: Delivery; join_url: string; picture: ProductPicture | null; position: number; sold: number; personal: boolean;
 }
 
 export interface Product extends Omit<ProductBrief, 'sold'> {

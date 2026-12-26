@@ -50,7 +50,7 @@ function Body({ product: p, reload }: Part) {
         ['pictures', 'Pictures', () => <Pictures product={p} reload={reload} />],
         ['description', 'Description', () => <Description product={p} reload={reload} />],
         ['information', 'Information', () => <Information product={p} reload={reload} />],
-        ['questions', 'Questions', () => <Questions product={p} reload={reload} />],
+        ['questions', 'Personalise', () => <Questions product={p} reload={reload} />],
         ['delivery', 'Delivery', () => <DeliveryTab product={p} reload={reload} />],
       ]} />
     </>
@@ -88,7 +88,7 @@ function Details({ product: p, reload }: Part) {
         <Field label="Most in one order" type="number" min={0} value={v.most} onValue={(most) => set({ most })} placeholder="No limit" />
       </div>
       <Checkbox label="It can be bought as a gift" checked={v.giftable} onChecked={(giftable) => set({ giftable })}
-                hint="The buyer gets a card with a code. Whoever it’s for uses the code and gives their own details." />
+                hint="The buyer gets a card with a code. Whoever it’s for uses the code and fills in their own details." />
       <div><Button type="submit" variant="primary" busy={busy} disabled={saved}>Save</Button></div>
     </form>
   );

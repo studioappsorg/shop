@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import cart as carts
-from . import codes, emails, events, money, questions, sealed, storage, when
+from . import codes, emails, events, given, money, questions, sealed, storage, when
 from .accounts import token_hash
 from .audit import actor_name
 from .auth import Principal
@@ -192,6 +192,16 @@ def _give(at: At, order: sqlite3.Row, i: sqlite3.Row) -> None:
     _set(at.conn, i["id"], "delivered")
 
 
+def for_apps(app_url: str, item_id: str, answers: dict[str, Any] | None) -> dict[str, Any]:
+    """Answers as other apps get them: a picture has an address, opened with an API key."""
+    return {
+        k: {**{n: x for n, x in v.items() if n != "picture"}, "url": f"{app_url}api/v1/items/{item_id}/pictures/{k}"}
+        if isinstance(v, dict) and "picture" in v
+        else v
+        for k, v in (answers or {}).items()
+    }
+
+
 def _ask(at: At, order: sqlite3.Row, i: sqlite3.Row) -> None:
     """Something made to order: whatever makes it is told."""
     data = {
@@ -203,7 +213,7 @@ def _ask(at: At, order: sqlite3.Row, i: sqlite3.Row) -> None:
     }
     events.emit(
         at.conn, "item.ordered", data, f"/orders/{order['id']}", about=i["id"],
-        answers=sealed.unseal(at.conn, i["answers"]) or {},
+        answers=for_apps(at.app_url, i["id"], sealed.unseal(at.conn, i["answers"])),
     )  # fmt: skip
 
 
@@ -498,6 +508,7 @@ def forget(conn: sqlite3.Connection, folder: Folder, order_id: str) -> None:
     kept = conn.execute(
         "SELECT f.* FROM files f JOIN order_items i ON i.id = f.item_id WHERE i.order_id = ?", (order_id,)
     ).fetchall()
+    sent = {t for i in items_of(conn, order_id) for t in given.tokens(sealed.unseal(conn, i["answers"]))}
     with transaction(conn):
         conn.execute("UPDATE orders SET email = '', name = '' WHERE id = ?", (order_id,))
         conn.execute(
@@ -511,6 +522,7 @@ def forget(conn: sqlite3.Connection, folder: Folder, order_id: str) -> None:
             conn.execute("DELETE FROM files WHERE id = ?", (f["id"],))
     for f in kept:
         storage.delete(conn, folder, storage.Stored(f["storage"], f["key"]))
+    given.drop(conn, sent)
 
 
 def tidy(conn: sqlite3.Connection) -> int:
@@ -540,6 +552,7 @@ def run(settings: Settings) -> None:
         try:
             carts.tidy(conn)
             tidy(conn)
+            given.tidy(conn)
             pictures.tidy(conn, where, when.utc_in(days=-2))
         except Exception:
             log.exception("Couldn't tidy %s", where.account_id)

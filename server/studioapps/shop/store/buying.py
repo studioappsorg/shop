@@ -1,11 +1,15 @@
 """The cart and the checkout: a page at a time.
 
-    the questions for each thing     only for products that have some
+Something personalised is filled in on its own page, before it goes in the cart, so nobody has to
+remember at the end what each thing was. The checkout is then only
+
+    the questions for a thing        if they still haven't been answered (a gift code being used, or
+                                     a cart left so long that what was typed has been deleted)
     your email and name
     check it all, and pay            with any code, and what has to be agreed to
 
 Each page is an ordinary form. A cart's address is as good as a key to it, so nothing here needs a
-sign-in; what's typed is sealed as it's saved, and goes after a day if it isn't paid for.
+sign-in; what's typed is sealed as it's saved, and goes after a week if it isn't paid for.
 """
 
 from __future__ import annotations
@@ -19,12 +23,13 @@ from typing import Annotated, Any
 from fastapi import Form, Request
 from fastapi.responses import RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
-from .. import billing, codes, orders, paypal, products, questions, sealed, tenancy
+from .. import billing, codes, given, orders, paypal, products, questions, sealed, tenancy
 from .. import cart as carts
 from ..db import connect, now, transaction
 from ..errors import ProblemError
-from . import CART, MODE, C, home_url, routes, slow_down
+from . import CART, MODE, C, home_url, origin_of, routes, slow_down
 
 
 def remember(ctx: C, response: Response, cart_id: str) -> Response:
@@ -35,7 +40,96 @@ def remember(ctx: C, response: Response, cart_id: str) -> Response:
     return response
 
 
-def _own_cart(ctx: C) -> str:
+# ---------------------------------------------------------------------------
+# What makes it theirs
+
+Files = dict[str, tuple[str, bytes]]
+MOST_SENT = 100 << 20
+
+
+async def _read(request: Request) -> tuple[dict[str, str], Files]:
+    """A form's words and its pictures."""
+    if int(request.headers.get("content-length") or 0) > MOST_SENT:
+        raise ProblemError(413, "too-big", "That's too much at once", "Send smaller pictures: 20 MB each at most.")
+    form: dict[str, str] = {}
+    files: Files = {}
+    async with request.form(max_files=12) as raw:
+        for k, v in raw.multi_items():  # a picture sent already, then the empty box for another
+            if isinstance(v, UploadFile):
+                if v.filename:
+                    files[str(k)] = (v.filename, await v.read(given.BIGGEST + 1))
+            elif v or k not in form:
+                form[str(k)] = str(v)[:6000]
+    return form, files
+
+
+def _asked(row: sqlite3.Row) -> list[questions.Question]:
+    return [questions.Question(**q) for q in json.loads(row["questions"])]
+
+
+class Filled:
+    """What someone's told us about one thing: their answers, or who it's a gift for."""
+
+    def __init__(self, ctx: C, asked: list[questions.Question], may_gift: bool, form: dict[str, str], files: Files) -> None:  # fmt: skip
+        self.form, self.answers, self.gift = form, {}, None  # type: ignore[var-annotated]
+        self.wrong: dict[str, str] = {}
+        self.choose: dict[str, list[dict[str, Any]]] = {}
+        if may_gift and form.get("for") == "gift":
+            self.gift = {
+                "to": " ".join(form.get("gift_to", "").split())[:100],
+                "message": form.get("gift_message", "").strip()[:500],
+            }
+            return
+        trouble = {}
+        for q in asked:
+            if q.kind == "picture" and q.key in files:
+                try:
+                    slow_down(ctx, "picture", 40, 60)
+                    form[q.key] = given.keep(ctx.conn, *files[q.key])
+                except ProblemError as exc:
+                    form[q.key], trouble[q.key] = "", exc.title
+        self.answers, self.wrong, self.choose = questions.read(ctx.settings, ctx.conn, asked, form)
+        self.wrong |= trouble
+
+    @property
+    def good(self) -> bool:
+        return not self.wrong and not self.choose
+
+
+def safe_back(ctx: C, back: str) -> str:
+    """Where to go once it's filled in: the cart page, or the page of the connected website they came
+    from. Nowhere else."""
+    if back == "cart":
+        return back
+    here = ctx.site["origin"] if ctx.site is not None else ""
+    return back[:2000] if here and origin_of(back) == here else ""
+
+
+def _return(ctx: C, back: str, cart_id: str) -> Response:
+    """To the website's page, which opens its cart: the part after # tells it which."""
+    if back and back != "cart":
+        page, _, theirs = back.partition("#")
+        return RedirectResponse(f"{page}#{theirs}.{cart_id}", 303)
+    return ctx.go("/cart")
+
+
+def pictures_kept(ctx: C, asked: list[questions.Question], form: dict[str, str]) -> dict[str, str]:
+    """The names of the pictures sent already, so a form that comes back doesn't ask again."""
+    found = {q.key: given.about(ctx.conn, form.get(q.key, "")) for q in asked if q.kind == "picture"}
+    return {k: str(v["name"]) for k, v in found.items() if v}
+
+
+@routes.get("/given/{token}")
+def sent_picture(ctx: C, token: str) -> Response:
+    """A picture a buyer sent, for them to see. Its name is as good as a key to it."""
+    found = given.content(ctx.conn, token)
+    if found is None:
+        raise ProblemError(404, "not-found", "Not found")
+    about, data = found
+    return Response(data, media_type=about["type"], headers={"Cache-Control": "private, no-store", "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})  # fmt: skip
+
+
+def own_cart(ctx: C) -> str:
     """This browser's cart, if it has one that isn't finished with."""
     row = ctx.conn.execute("SELECT id FROM carts WHERE id = ? AND order_id IS NULL", (ctx.cart_id,)).fetchone()
     return str(row["id"]) if row else ""
@@ -46,46 +140,58 @@ def _own_cart(ctx: C) -> str:
 
 
 @routes.post("/add")
-def add(
-    ctx: C, product: Annotated[str, Form(max_length=100)], quantity: Annotated[int, Form(ge=1, le=99)] = 1
-) -> Response:
+async def add(ctx: C, request: Request) -> Response:
+    form, files = await _read(request)
+    return await run_in_threadpool(_add, ctx, form, files)
+
+
+def _add(ctx: C, form: dict[str, str], files: Files) -> Response:
+    from .pages import product_page
+
+    product = products.get(ctx.conn, form.get("product", "")[:100])
+    many = form.get("quantity", "1")
+    quantity = min(max(int(many), 1), carts.MOST) if many.isdecimal() else 1
+    back = safe_back(ctx, form.get("back", ""))
+    asked = _asked(product)
+    filled = None
+    if asked:
+        slow_down(ctx, "answers", 200, 60)
+        filled = Filled(ctx, asked, bool(product["giftable"]), form, files)
+        if not filled.good:
+            return product_page(ctx, product["slug"], back, form, filled.wrong, filled.choose)
     with transaction(ctx.conn):
-        cart_id = _own_cart(ctx) or carts.make(ctx.conn, ctx.site["origin"] if ctx.site is not None else "")
-        carts.add(ctx.conn, cart_id, products.get(ctx.conn, product), quantity)
-    return remember(ctx, ctx.go("/cart"), cart_id)
+        cart_id = own_cart(ctx) or carts.make(ctx.conn, ctx.site["origin"] if ctx.site is not None else "")
+        if filled is not None:
+            carts.add_filled(ctx.conn, cart_id, product, quantity, filled.answers, filled.gift)
+        else:
+            carts.add(ctx.conn, cart_id, product, quantity)
+    return remember(ctx, _return(ctx, back, cart_id), cart_id)
 
 
 @routes.get("/cart")
 def cart_page(ctx: C) -> Response:
-    cart_id = _own_cart(ctx)
+    cart_id = own_cart(ctx)
     if not cart_id:
         return ctx.page("cart.html", t=None, items=[], gone=[], title="Your cart")
     cart = carts.get(ctx.conn, cart_id)
     ctx.from_site(cart["site"])
     gone = carts.drop_unavailable(ctx.conn, cart_id)
     t = carts.totals(ctx.conn, cart)
-    return ctx.page("cart.html", t=t, items=_grouped(ctx, t["lines"]), gone=gone, cart_id=cart_id, title="Your cart")
-
-
-def _grouped(ctx: C, lines: list[sqlite3.Row]) -> list[dict[str, Any]]:
-    found: dict[str, dict[str, Any]] = {}
-    for r in lines:
-        if r["product_id"] in found:
-            found[r["product_id"]]["quantity"] += r["quantity"]
-            continue
-        shown = products.pictures_of(ctx.conn, r["product_id"], ctx.base)[:1]
-        found[r["product_id"]] = {"slug": r["slug"], "name": r["name"], "price": r["price"], "quantity": r["quantity"],
-                                  "picture": shown[0] if shown else None}  # fmt: skip
-    return list(found.values())
+    items = carts.grouped(ctx.conn, t["lines"], ctx.base, private=True)
+    return ctx.page("cart.html", t=t, items=items, gone=gone, cart_id=cart_id, title="Your cart")
 
 
 @routes.post("/cart")
 def change(
-    ctx: C, product: Annotated[str, Form(max_length=100)], quantity: Annotated[int, Form(ge=0, le=99)]
-) -> Response:
-    cart_id = _own_cart(ctx)
+    ctx: C, product: Annotated[str, Form(max_length=100)], quantity: Annotated[int, Form(ge=0, le=99)],
+    line: Annotated[str, Form(max_length=60)] = "",
+) -> Response:  # fmt: skip
+    cart_id = own_cart(ctx)
     if cart_id:
         with transaction(ctx.conn):
+            if line:
+                carts.set_line(ctx.conn, cart_id, line, quantity)
+                return ctx.go("/cart")
             carts.set_quantity(ctx.conn, cart_id, products.get(ctx.conn, product), quantity)
     return ctx.go("/cart")
 
@@ -107,16 +213,27 @@ def _open(ctx: C, cart_id: str) -> tuple[sqlite3.Row, dict[str, Any]]:
     return cart, t
 
 
-def _steps(cart: sqlite3.Row, lines: list[sqlite3.Row]) -> list[dict[str, Any]]:
+def _names(cart: sqlite3.Row, lines: list[sqlite3.Row]) -> dict[str, str]:
+    """The things that are asked about, by line. Two of the same are numbered."""
     may_gift = not cart["code"].startswith("gift:")
     asked = [r for r in lines if r["questions"] != "[]" or (r["giftable"] and may_gift)]
     many: dict[str, int] = {}
-    steps = []
+    names = {}
     for r in asked:
         many[r["product_id"]] = many.get(r["product_id"], 0) + 1
         same = sum(1 for x in asked if x["product_id"] == r["product_id"])
-        name = f"{r['name']} {many[r['product_id']]}" if same > 1 else r["name"]
-        steps.append({"key": r["id"], "name": name, "path": f"item/{r['id']}", "done": bool(r["answers"] or r["gift"])})
+        names[r["id"]] = f"{r['name']} {many[r['product_id']]}" if same > 1 else r["name"]
+    return names
+
+
+def _steps(cart: sqlite3.Row, lines: list[sqlite3.Row], here: str = "") -> list[dict[str, Any]]:
+    """What's left to do. Things filled in as they were added aren't steps."""
+    names = _names(cart, lines)
+    steps = [
+        {"key": r["id"], "name": names[r["id"]], "path": f"item/{r['id']}", "done": bool(r["answers"] or r["gift"])}
+        for r in lines
+        if r["id"] in names and (r["id"] == here or not (r["answers"] or r["gift"]))
+    ]
     steps.append({"key": "you", "name": "About you", "path": "you", "done": bool(cart["email"])})
     steps.append({"key": "pay", "name": "Check and pay", "path": "pay", "done": False})
     return steps
@@ -149,10 +266,11 @@ def _line(ctx: C, t: dict[str, Any], line_id: str) -> sqlite3.Row:
 
 
 @routes.get("/checkout/{cart_id}/item/{line_id}")
-def item_page(ctx: C, cart_id: str, line_id: str) -> Response:
+def item_page(ctx: C, cart_id: str, line_id: str, back: str = "") -> Response:
     cart, t = _open(ctx, cart_id)
     line = _line(ctx, t, line_id)
-    return _item_page(ctx, cart, t, line, _form_of(ctx, line), {}, {})
+    response = _item_page(ctx, cart, t, line, {**_form_of(ctx, line), "back": safe_back(ctx, back)}, {}, {})
+    return remember(ctx, response, cart_id)
 
 
 def _form_of(ctx: C, line: sqlite3.Row) -> dict[str, str]:
@@ -163,6 +281,8 @@ def _form_of(ctx: C, line: sqlite3.Row) -> dict[str, str]:
             form[key] = value["time"] or ""
             if not value["known"]:
                 form[f"{key}_unknown"] = "1"
+        elif isinstance(value, dict) and "picture" in value:
+            form[key] = str(value["picture"])
         elif isinstance(value, dict):
             form[key] = value.get("label", "")
             if value.get("found") is False:
@@ -181,49 +301,39 @@ def _item_page(
     ctx: C, cart: sqlite3.Row, t: dict[str, Any], line: sqlite3.Row, form: dict[str, str], wrong: dict[str, str],
     choose: dict[str, list[dict[str, Any]]],
 ) -> Response:  # fmt: skip
-    steps = _steps(cart, t["lines"])
-    name = next(s["name"] for s in steps if s["key"] == line["id"])
+    steps = _steps(cart, t["lines"], line["id"])
+    name = _names(cart, t["lines"]).get(line["id"], line["name"])
+    asked = _asked(line)
     return ctx.page(
         "item.html", 422 if wrong or choose else 200, cart=cart, steps=steps, here=line["id"], line=line, name=name,
-        questions=[questions.Question(**q) for q in json.loads(line["questions"])], form=form, wrong=wrong, choose=choose,
+        questions=asked, sent=pictures_kept(ctx, asked, form), back=form.get("back", ""), form=form, wrong=wrong, choose=choose,
         may_gift=bool(line["giftable"]) and not cart["code"].startswith("gift:"), title=name,
     )  # fmt: skip
 
 
 @routes.post("/checkout/{cart_id}/item/{line_id}")
 async def save_item(ctx: C, request: Request, cart_id: str, line_id: str) -> Response:
-    raw = await request.form()
-    form = {str(k): str(v)[:6000] for k, v in raw.items() if isinstance(v, str)}
-    return await run_in_threadpool(_save_item, ctx, cart_id, line_id, form)
+    form, files = await _read(request)
+    return await run_in_threadpool(_save_item, ctx, cart_id, line_id, form, files)
 
 
-def _save_item(ctx: C, cart_id: str, line_id: str, form: dict[str, str]) -> Response:
+def _save_item(ctx: C, cart_id: str, line_id: str, form: dict[str, str], files: Files) -> Response:
     slow_down(ctx, "answers", 200, 60)
     cart, t = _open(ctx, cart_id)
     line = _line(ctx, t, line_id)
-    asked = [questions.Question(**q) for q in json.loads(line["questions"])]
-    if form.get("for") == "gift" and line["giftable"] and not cart["code"].startswith("gift:"):
-        gift = {
-            "to": " ".join(form.get("gift_to", "").split())[:100],
-            "message": form.get("gift_message", "").strip()[:500],
-        }
-        with transaction(ctx.conn):
-            ctx.conn.execute(
-                "UPDATE cart_items SET gift = ?, answers = '', answered_at = NULL WHERE id = ?",
-                (json.dumps(gift), line_id),
-            )
-            carts.touch(ctx.conn, cart_id)
-        return _next(ctx, cart_id)
-    answers, wrong, choose = questions.read(ctx.settings, asked, form)
-    if wrong or choose:
-        return _item_page(ctx, cart, t, line, form, wrong, choose)
+    form["back"] = back = safe_back(ctx, form.get("back", ""))
+    may_gift = bool(line["giftable"]) and not cart["code"].startswith("gift:")
+    filled = Filled(ctx, _asked(line), may_gift, form, files)
+    if not filled.good:
+        return _item_page(ctx, cart, t, line, form, filled.wrong, filled.choose)
+    gift = json.dumps(filled.gift) if filled.gift is not None else ""
     with transaction(ctx.conn):
         ctx.conn.execute(
-            "UPDATE cart_items SET answers = ?, answered_at = ?, gift = '' WHERE id = ?",
-            (sealed.seal(ctx.conn, answers), now(), line_id),
+            "UPDATE cart_items SET answers = ?, answered_at = ?, gift = ? WHERE id = ?",
+            ("" if gift else sealed.seal(ctx.conn, filled.answers), now(), gift, line_id),
         )
         carts.touch(ctx.conn, cart_id)
-    return _next(ctx, cart_id)
+    return _return(ctx, back, cart_id) if back else _next(ctx, cart_id)
 
 
 @routes.get("/checkout/{cart_id}/you")
@@ -268,7 +378,7 @@ def _terms(ctx: C, lines: list[sqlite3.Row]) -> list[dict[str, str]]:
 
 def _pay_page(ctx: C, cart: sqlite3.Row, t: dict[str, Any], wrong: str = "", status: int = 200) -> Response:
     lines = []
-    names = {s["key"]: s["name"] for s in _steps(cart, t["lines"])}
+    names = _names(cart, t["lines"])
     for r, amount in zip(t["lines"], t["amounts"], strict=True):
         lines.append({
             "row": r, "amount": amount, "name": names.get(r["id"], r["name"]), "gift": carts.gift_of(r) if r["gift"] else None,

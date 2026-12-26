@@ -53,7 +53,7 @@ Any of them can be missing. Shop then does the step itself, or puts it in **Orde
  "status_to": "https://shop.example.com/api/v1/items/itm_…/status"}
 ```
 
-Dates and times are local to the place, just as the buyer gave them: never converted. `{"known": false, "time": null}` means they don't know the time.
+Dates and times are local to the place, just as the buyer gave them: never converted. `{"known": false, "time": null}` means they don't know the time. A picture they sent is `{"name", "type", "width", "height", "size", "url"}`: fetch the `url` with your API key.
 
 ```sh
 curl "$DELIVER_TO" -H "Authorization: Bearer $KEY" -F file=@natal.pdf              # it's done
@@ -77,8 +77,12 @@ Pages does all of this by itself.
 | `POST /store/api/carts` | `{"items": [{"product": "natal-report", "quantity": 1}]}` makes a cart. Keep its `id` |
 | `GET /store/api/carts/<id>` | What's in it, the total, and `checkout`: where to send the buyer. Add `?mode=dark` for dark |
 | `POST /store/api/carts/<id>/items` | Adds some more |
-| `PUT /store/api/carts/<id>/items` | Sets how many. 0 takes it out |
+| `PUT /store/api/carts/<id>/items` | Sets how many. 0 takes it out. For a personalised thing, name its `line` too |
 | `GET /store/api/products?ids=a,b` | Today's prices, and whether each can be bought |
+
+Add `?lines=true` to any of these, and each personalised thing is a line of its own: `line`, `about` (a few words to tell which is which), `counted` (whether how many means anything) and `change` (the page to change it).
+
+**Something personalised** (`"personal": true` in the catalogue) is filled in on Shop's page before it goes in the cart. Send the visitor to `/store/p/<product>?site=<your origin>&cart=<id>&back=<your page>#<a word of your own>`. They come back to `<your page>#<your word>.<cart id>`. The cart is only used if the browser says your website sent them, so let it send the referrer's origin.
 
 Without a script, link to `/store/p/<product>`.
 

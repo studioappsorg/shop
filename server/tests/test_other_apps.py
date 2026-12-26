@@ -62,8 +62,8 @@ def hook(client: TestClient, auth: dict[str, str], app: str, **more: Any) -> dic
 
 
 def buy(client: TestClient, stripe: pretend.Stripe, slug: str, answers: dict[str, str] = SAM) -> None:
-    client.post("/store/add", data={"product": slug})
-    session = stripe.pay(pay(client, fill(client, answers)).headers["location"])
+    client.post("/store/add", data={"product": slug, **answers})
+    session = stripe.pay(pay(client, fill(client)).headers["location"])
     assert pretend.stripe_says(client, "checkout.session.completed", session, session["id"]) == 204
 
 

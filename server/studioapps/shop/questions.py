@@ -8,16 +8,18 @@ it happened, and never converted; a time that isn't known is kept as not known.
 from __future__ import annotations
 
 import re
+import sqlite3
 from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from . import given as sent
 from . import places
 from .config import Settings
 from .schemas import Strict
 
-Kind = Literal["text", "long", "choice", "tick", "number", "date", "time", "place", "email", "phone"]
+Kind = Literal["text", "long", "choice", "tick", "number", "date", "time", "place", "email", "phone", "picture"]
 KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
 
@@ -71,6 +73,14 @@ BIRTH: list[dict[str, Any]] = [
 
 SETS: list[dict[str, Any]] = [
     {"id": "birth", "name": "Birth details", "content": BIRTH},
+    {"id": "birth_date", "name": "Date of birth only", "content": [{"key": "birth_date", "label": "Date of birth", "kind": "date"}]},
+    {"id": "colour_size", "name": "Colour and size", "content": [
+        {"key": "colour", "label": "Colour", "kind": "choice", "options": ["Black", "White", "Navy"]},
+        {"key": "size", "label": "Size", "kind": "choice", "options": ["S", "M", "L", "XL", "2XL"]},
+    ]},
+    {"id": "own_picture", "name": "Their own picture", "content": [
+        {"key": "picture", "label": "Your picture", "kind": "picture", "help": "A JPEG, PNG or WebP, up to 20 MB. The bigger it is, the better it prints."},
+    ]},
     {"id": "event", "name": "A date, time and place", "content": [
         {"key": "event_date", "label": "Date", "kind": "date"},
         {"key": "event_time", "label": "Time", "kind": "time", "unknown": True},
@@ -88,7 +98,7 @@ def _digits(value: str) -> int:
 
 
 def read(
-    settings: Settings, questions: list[Question], form: dict[str, str]
+    settings: Settings, conn: sqlite3.Connection, questions: list[Question], form: dict[str, str]
 ) -> tuple[dict[str, Any], dict[str, str], dict[str, list[dict[str, Any]]]]:
     """A filled-in form: (the answers, what's wrong by question, towns to choose between)."""
     answers: dict[str, Any] = {}
@@ -118,7 +128,14 @@ def read(
             continue
         if not given:
             if q.required:
-                wrong[q.key] = "This is needed."
+                wrong[q.key] = {"choice": "Choose one.", "picture": "Choose a picture."}.get(q.kind, "This is needed.")
+            continue
+        if q.kind == "picture":
+            kept = sent.about(conn, given)
+            if kept is None:
+                wrong[q.key] = "Choose the picture again."
+            else:
+                answers[q.key] = kept
             continue
         if len(given) > q.limit:
             wrong[q.key] = f"That's too long: {q.limit} letters at most."
@@ -180,6 +197,8 @@ def words(value: Any) -> str:
     if isinstance(value, dict):
         if "known" in value:
             return str(value["time"]) if value["known"] else "Not known"
+        if "picture" in value:
+            return str(value.get("name") or "A picture")
         zone = f" ({value['time_zone']})" if value.get("time_zone") else ""
         return f"{value.get('label', '')}{zone}"
     if isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value):
@@ -197,3 +216,18 @@ def shown(questions: list[dict[str, Any]], answers: dict[str, Any] | None) -> li
          "words": words(answers.get(q["key"]))}
         for q in questions
     ]  # fmt: skip
+
+
+def summary(questions: list[dict[str, Any]], answers: dict[str, Any] | None, private: bool = False) -> str:
+    """Enough of the answers to tell one from another: "Black · L", or a name. Only choices and the
+    first line of writing, unless `private` (the buyer's own cart page) asks for the rest."""
+    found, named = [], False
+    for q in questions:
+        value = (answers or {}).get(q["key"])
+        kind = q.get("kind", "text")
+        if value is None or value == "" or kind in ("long", "tick"):
+            continue
+        if private or kind == "choice" or (kind == "text" and not named):
+            found.append(words(value))
+        named = named or kind == "text"
+    return " · ".join(found)

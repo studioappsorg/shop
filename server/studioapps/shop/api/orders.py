@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import Field
 
-from .. import audit, codes, emails, orders, questions, sealed, storage, summary
+from .. import audit, codes, emails, given, orders, questions, sealed, storage, summary
 from ..db import transaction
 from ..deps import Db, MainDb, OwnerKey, ReadKey, WriteKey, place_of
 from ..errors import ProblemError, not_found
@@ -169,7 +169,7 @@ def _answers(conn: sqlite3.Connection, item_id: str) -> dict[str, Any]:
 
 
 @router.get("/items/{item_id}", summary="One ordered item, with the buyer's answers")
-def read_item(item_id: str, conn: Db, who: ReadKey) -> dict[str, Any]:
+def read_item(item_id: str, request: Request, conn: Db, who: ReadKey) -> dict[str, Any]:
     """For whatever makes it."""
     i = orders.item(conn, item_id)
     o = orders.get(conn, i["order_id"])
@@ -177,8 +177,21 @@ def read_item(item_id: str, conn: Db, who: ReadKey) -> dict[str, Any]:
         audit.record(conn, who, "order", o["id"], "answers seen")
     return {
         "order": {"id": o["id"], "number": o["number"]}, "person": {"email": o["email"], "name": o["name"]},
-        "item": orders.item_data(i, o["currency"]), "status": i["status"], "answers": _answers(conn, item_id),
+        "item": orders.item_data(i, o["currency"]), "status": i["status"],
+        "answers": orders.for_apps(place_of(request).app_url, item_id, _answers(conn, item_id)),
     }  # fmt: skip
+
+
+@router.get("/items/{item_id}/pictures/{key}", summary="A picture the buyer sent, just as they sent it")
+def read_picture(item_id: str, key: str, conn: Db, _: ReadKey) -> Response:
+    answer = _answers(conn, item_id).get(key)
+    found = given.content(conn, answer["picture"]) if isinstance(answer, dict) and answer.get("picture") else None
+    if found is None:
+        raise not_found("Picture", key)
+    about, data = found
+    return Response(data, media_type=about["type"], headers={
+        "Cache-Control": "no-store", "Content-Disposition": storage.disposition(about["name"], True), "X-Content-Type-Options": "nosniff",
+    })  # fmt: skip
 
 
 @router.post("/items/{item_id}/files", status_code=201, summary="Send the finished file")
@@ -253,7 +266,7 @@ def put_answers(
     i = orders.item(conn, item_id)
     asked = [questions.Question(**q) for q in json.loads(i["questions"])]
     form = {k: v[:6000] for k, v in body.answers.items() if re.fullmatch(r"[a-z][a-z0-9_]{0,60}", k)}
-    answers, wrong, choose = questions.read(request.app.state.settings, asked, form)
+    answers, wrong, choose = questions.read(request.app.state.settings, conn, asked, form)
     if wrong:
         key, words = next(iter(wrong.items()))
         raise ProblemError(422, "answers", f"{next(q.label for q in asked if q.key == key)}: {words}")

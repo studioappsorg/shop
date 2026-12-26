@@ -92,7 +92,7 @@ const HELP: Array<[screen: RegExp, help: Help, alone?: true]> = [
   [/^\/products\/.+tab=pictures/, { steps: ['Drop your pictures in.', 'Press ↑ to move one up. The first is the main one.', 'Press Describe it on each.'], good: ['Add a dark version if a picture looks wrong in dark mode.'] }],
   [/^\/products\/.+tab=description/, { steps: ['Write about it.', 'Press Save.'], good: ['Type / for headings, lists, tables and pictures.'] }],
   [/^\/products\/.+tab=information/, { steps: ['Choose a set of sections, or press Add a section.', 'Press Fill it in on each.'], good: ['Empty sections aren’t shown.', 'Share a section to use it on many products.'] }],
-  [/^\/products\/.+tab=questions/, { steps: ['Choose a set, such as Birth details.', 'Add, change or remove questions.'], good: ['Buyers answer once for each one they buy.'] }],
+  [/^\/products\/.+tab=questions/, { steps: ['Choose a ready-made set, or press Add a question.', 'Change any of them to suit: your own colours, sizes or words.'], good: ['Buyers fill it in before it goes in their cart.', 'Each one they buy is filled in by itself.'] }],
   [/^\/products\/.+tab=delivery/, { steps: ['Say how buyers get it.', 'For a download, add its file.', 'Press Save.'] }],
   [/^\/products\/.+/, { steps: ['Go through the tabs from left to right.', 'Press Put it on sale.'], good: ['Nobody can buy it until then.'] }],
   [/^\/products/, { steps: ['Press Add a product.', 'Say what kind it is, its name and price.', 'Fill in the tabs, then put it on sale.'] }],

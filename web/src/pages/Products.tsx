@@ -3,12 +3,12 @@
 import { Pages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { money, toCents } from '../accountSettings';
-import { api, type Delivery, type Product, type ProductBrief, type StartingSet, type Status, type StoreView } from '../api';
+import { api, type Delivery, type Product, type ProductBrief, type Question, type StartingSet, type Status, type StoreView } from '../api';
 import { FormBox } from '../box';
 import { useTitle } from '../hooks';
 import { moved, Order } from '../lists';
 import { Link, navigate, rowLink } from '../router';
-import { Button, describe, EmptyState, Field, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
+import { Button, describe, EmptyState, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 
 const STATUS: Record<Status, [string, string]> = {
   draft: ['Not on sale', 'grey'], live: ['On sale', 'green'], sold_out: ['Sold out', 'amber'], archived: ['Archived', 'grey'],
@@ -50,7 +50,7 @@ export function Products() {
       </>} />
       {error && <Notice tone="error">{error}</Notice>}
       <Loading result={result}>{() => list.length === 0 ? (
-        <EmptyState title="No products yet"><p>Add a report, a download, or anything else you sell.</p></EmptyState>
+        <EmptyState title="No products yet"><p>Add something personalised, a download, or anything else you sell.</p></EmptyState>
       ) : (
         <Pages items={list} row={64}>{(shown) => (
           <table class="table products-table stack-table">
@@ -61,7 +61,7 @@ export function Products() {
                 <tr key={p.id} {...rowLink(`/products/${p.id}`)}>
                   <td class="products-table__pic"><Thumb src={p.picture?.small} /></td>
                   <td><Link href={`/products/${p.id}`} class="row-link"><strong>{p.name}</strong></Link> <StatusBadge status={p.status} />{p.category && <div class="muted small">{p.category}</div>}</td>
-                  <td class="small muted">{p.join_url ? 'Bought somewhere else' : DELIVERY[p.delivery]}</td>
+                  <td class="small muted">{p.join_url ? 'Bought somewhere else' : <>{p.personal && <>Personalised<br /></>}{DELIVERY[p.delivery]}</>}</td>
                   <td class="num">{p.price ? money(p.price) : 'Free'}</td><td class="num">{p.sold.toLocaleString()}</td>
                   {ordering && <td class="table__actions"><Order n={n} of={list.length} name={p.name} move={(by) => move(n, by)} /></td>}
                 </tr>
@@ -76,26 +76,50 @@ export function Products() {
   );
 }
 
-interface Kind { key: string; name: string; about: string; delivery: Delivery; questions?: string; sections?: string }
+interface Kind { key: string; name: string; about: string; delivery: Delivery; sections?: string }
 
 const KINDS: Kind[] = [
-  { key: 'birth', name: 'Astrology report', about: 'Asks for birth details, and is made for each buyer', delivery: 'made', questions: 'birth', sections: 'reports' },
+  { key: 'personal', name: 'Personalised product', about: 'Buyers choose or tell you something: a size, a photo, a birth date', delivery: 'made' },
   { key: 'download', name: 'Something to download', about: 'A book, a recording, a template', delivery: 'download', sections: 'reports' },
   { key: 'food', name: 'Food or drink', about: 'With ingredients, allergens and nutrition', delivery: 'arranged', sections: 'food' },
   { key: 'goods', name: 'Something you send', about: 'Goods, or anything you arrange yourself', delivery: 'arranged', sections: 'goods' },
-  { key: 'made', name: 'Something else made to order', about: 'You write what to ask', delivery: 'made' },
 ];
 
+/** What a personalised product starts by asking: the sets ticked, and how it reaches the buyer. */
+interface Personal { sets: string[]; delivery: Delivery | null }
+
+/** Most things with a size or a photo are posted; most made from a date are a file. */
+const POSTED = new Set(['colour_size', 'own_picture', 'personal']);
+const reaches = (p: Personal): Delivery => p.delivery ?? (p.sets.some((s) => POSTED.has(s)) ? 'arranged' : 'made');
+
 /** A new product, with the right questions and information already in it. */
-export async function makeProduct(kind: Kind, name: string, price: number): Promise<Product> {
-  const [made, sets] = await Promise.all([
-    api<Product>('/products', 'POST', { name, price }),
-    api<{ data: StartingSet[] }>('/sets'),
-  ]);
-  const content = (id?: string) => sets.data.find((s) => s.id === id && !s.own)?.content ?? [];
-  return api<Product>(`/products/${made.id}`, 'PATCH', {
-    delivery: kind.delivery, questions: content(kind.questions), sections: content(kind.sections).map((section) => ({ section })),
-  });
+async function makeProduct(kind: Kind, personal: Personal, sets: StartingSet[], name: string, price: number): Promise<Product> {
+  const own = kind.key === 'personal';
+  const delivery = own ? reaches(personal) : kind.delivery;
+  const about = own ? (delivery === 'made' ? 'reports' : 'goods') : kind.sections;
+  const questions: Question[] = [];
+  if (own) for (const s of sets) if (s.kind === 'questions' && personal.sets.includes(s.id)) questions.push(...s.content.filter((q) => !questions.some((x) => x.key === q.key)));
+  const sections = sets.find((s) => s.id === about && !s.own)?.content ?? [];
+  const made = await api<Product>('/products', 'POST', { name, price });
+  return api<Product>(`/products/${made.id}`, 'PATCH', { delivery, questions, sections: sections.map((section) => ({ section })) });
+}
+
+/** Tick what buyers give you. Every part of it can be changed afterwards. */
+function PersonalPicker({ sets, value: v, onValue }: { sets: StartingSet[]; value: Personal; onValue: (v: Personal) => void }) {
+  return (
+    <>
+      <fieldset class="field picks"><legend>What do buyers choose or tell you?</legend>
+        {sets.filter((s) => s.kind === 'questions').map((s) => (
+          <label key={s.id} class={`pick${v.sets.includes(s.id) ? ' is-active' : ''}`}>
+            <input type="checkbox" checked={v.sets.includes(s.id)} onChange={(e) => onValue({ ...v, sets: e.currentTarget.checked ? [...v.sets, s.id] : v.sets.filter((x) => x !== s.id) })} />{s.name}
+          </label>
+        ))}
+        <small class="muted">Tick any that suit. You can change these and add your own questions next.</small>
+      </fieldset>
+      <Select label="How do they get it?" value={reaches(v)} onValue={(d) => onValue({ ...v, delivery: d as Delivery })}
+              options={[['made', 'As a file you make for them, such as a PDF'], ['arranged', 'You post it, or arrange it yourself']]} />
+    </>
+  );
 }
 
 export function KindPicker({ kind, onKind }: { kind: Kind; onKind: (k: Kind) => void }) {
@@ -115,12 +139,16 @@ export function useNewProduct(onMade: (p: Product) => void) {
   const [kind, setKind] = useState<Kind>(KINDS[0]!);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const { busy, error, onSubmit } = useSubmit(async () => onMade(await makeProduct(kind, name.trim(), toCents(price))));
+  const [personal, setPersonal] = useState<Personal>({ sets: [], delivery: null });
+  const [found] = useLoad(() => api<{ data: StartingSet[] }>('/sets'));
+  const sets = found.state === 'ready' ? found.data.data : [];
+  const { busy, error, onSubmit } = useSubmit(async () => onMade(await makeProduct(kind, personal, sets, name.trim(), toCents(price))));
   const fields = (
     <>
       <KindPicker kind={kind} onKind={setKind} />
+      {kind.key === 'personal' && <PersonalPicker sets={sets} value={personal} onValue={setPersonal} />}
       <div class="form-grid">
-        <Field label="Name" value={name} onValue={setName} required placeholder={kind.key === 'birth' ? 'Natal Report' : ''} />
+        <Field label="Name" value={name} onValue={setName} required placeholder={kind.key === 'personal' ? 'Birth chart report' : ''} />
         <Field label="Price" type="number" min={0} step="any" value={price} onValue={setPrice} required placeholder="79.00" hint="With tax included." />
       </div>
     </>
@@ -129,7 +157,7 @@ export function useNewProduct(onMade: (p: Product) => void) {
 }
 
 function NewProduct({ onClose }: { onClose: () => void }) {
-  const { fields, busy, error, onSubmit } = useNewProduct((p) => navigate(`/products/${p.id}?tab=pictures`));
+  const { fields, busy, error, onSubmit } = useNewProduct((p) => navigate(`/products/${p.id}?tab=${p.questions.length || p.delivery === 'made' ? 'questions' : 'pictures'}`));
   return (
     <FormBox title="Add a product" action="Add" busy={busy} error={error} onSubmit={onSubmit} onClose={onClose}>
       {fields}

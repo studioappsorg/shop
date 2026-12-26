@@ -6,6 +6,7 @@ An account backup is a .tar.gz made while the app keeps running:
     shop.db    the account's database (products, orders, settings)
     shop.key   what buyers' answers are sealed with
     pictures/, files/     the pictures and files kept on this server
+    given/                pictures buyers sent, sealed
 
 An install backup (`shop backup`) holds the main database (logins, accounts, API
 keys) and, under accounts/<account id>/, every account's folder. (Files kept on R2 are in neither.)
@@ -95,7 +96,7 @@ def _extract(archive: Path, into: Path, limit: int = 4 << 30) -> dict[str, objec
     return info
 
 
-KEPT = ("pictures", "files")
+KEPT = ("pictures", "files", "given")
 
 
 def _copy_rest(folder: Path, stage: Path) -> None:

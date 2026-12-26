@@ -4,7 +4,7 @@ Sell things from your own server: reports, downloads, goods, food, anything. Par
 [Studio Apps](https://getstudioapps.com).
 
 - **Products** with as many pictures as you like (light and dark versions, always shown whole), a long description, and headed sections: ingredients, nutrition, what's inside, samples, terms buyers must agree to.
-- **Questions** for each thing bought: birth date, time and place, a message to add, a size. Towns come with their position and time zone, from a list on your server.
+- **Personalised products.** Buyers choose or tell you something before it goes in the cart: a colour and size, a photo to print, a message, birth details. Towns come with their position and time zone, from a list on your server.
 - **A cart and checkout** with Stripe and PayPal, discount codes and gifts. The money goes straight to you.
 - **Orders** with what's waiting to be done first. Drop a finished file on an order and the buyer is emailed a private link.
 - **Your website's design.** Connect [Pages](https://getstudioapps.com/pages), and your products, cart and checkout are part of the site.

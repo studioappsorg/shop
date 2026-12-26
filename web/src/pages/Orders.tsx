@@ -121,6 +121,9 @@ function Items({ order: o, reload }: { order: Order; reload: () => void }) {
   return <div class="order-items">{o.items.map((i) => <Item key={i.id} item={i} order={o} reload={reload} />)}</div>;
 }
 
+/** The colour and size and so on, where whoever's packing it looks first. */
+const chosen = (i: OrderItem) => i.answers.filter((a) => a.kind === 'choice' && a.value).map((a) => `${a.label}: ${a.words}`).join(' · ');
+
 function Item({ item: i, order: o, reload }: { item: OrderItem; order: Order; reload: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -147,6 +150,7 @@ function Item({ item: i, order: o, reload }: { item: OrderItem; order: Order; re
       {error && <Notice tone="error">{error}</Notice>}
       {i.trouble && i.status === 'waiting' && <Notice tone="error">It couldn’t be made: {i.trouble}</Notice>}
       {i.check_place && i.status !== 'delivered' && <Notice tone="error">The buyer’s town wasn’t in the list. Check it under Answers.</Notice>}
+      {chosen(i) && <p>{chosen(i)}</p>}
       {i.gift && <p class="muted">A gift{i.gift.to && ` for ${i.gift.to}`}. {i.gifts.length === 1 ? 'Its code' : 'Their codes'}: {i.gifts.map((g, n) => <span key={g.id}>{n > 0 && ', '}<code>{g.code}</code> {g.used_order ? <>(used, <Link href={`/orders/${g.used_order.id}`}>order #{g.used_order.number}</Link>)</> : g.state === 'unused' ? '(not used yet)' : `(${g.state})`}</span>)}</p>}
       {i.files.length > 0 && (
         <ul class="plain-list">{i.files.map((f) => (
@@ -188,7 +192,7 @@ function Answers({ order: o, reload }: { order: Order; reload: () => void }) {
             </span>}
           </div>
           {i.check_place && <Notice tone="error">Their town wasn’t in the list. Press Put right, and choose the nearest one that is.</Notice>}
-          {i.answers.length ? <dl class="answers">{i.answers.map((a) => <div key={a.key}><dt>{a.label}</dt><dd class="pre">{a.words || '—'}</dd></div>)}</dl>
+          {i.answers.length ? <dl class="answers">{i.answers.map((a) => <div key={a.key}><dt>{a.label}</dt><dd class="pre">{a.kind === 'picture' && a.value ? <Sent item={i} name={a.key} words={a.words} /> : a.words || '—'}</dd></div>)}</dl>
             : <p class="muted">{i.gift ? 'Whoever the gift is for answers these when they use their code.' : i.answers_gone ? 'Deleted. What buyers tell you is only kept for a while after delivery.' : 'Nothing yet.'}</p>}
         </section>
       ))}
@@ -197,14 +201,21 @@ function Answers({ order: o, reload }: { order: Order; reload: () => void }) {
   );
 }
 
+/** A picture the buyer sent: small here, and just as they sent it when it's opened. */
+function Sent({ item, name, words }: { item: OrderItem; name: string; words: string }) {
+  const url = apiUrl(`/items/${item.id}/pictures/${name}`);
+  return <a class="sent-picture" href={url} target="_blank" rel="noopener"><img src={url} alt="" loading="lazy" /><span>{words}</span></a>;
+}
+
 /** The answers as the form has them. */
 function asForm(i: OrderItem): Record<string, string> {
   const form: Record<string, string> = {};
   for (const a of i.answers) {
-    const v = a.value as { known?: boolean; time?: string | null; label?: string; typed?: string } | string | number | boolean | null | undefined;
+    const v = a.value as { known?: boolean; time?: string | null; label?: string; typed?: string; picture?: string } | string | number | boolean | null | undefined;
     if (a.kind === 'time' && v && typeof v === 'object') {
       if (v.known) form[a.key] = v.time ?? ''; else form[`${a.key}_unknown`] = '1';
     } else if (a.kind === 'place' && v && typeof v === 'object') form[a.key] = v.label ?? v.typed ?? '';
+    else if (a.kind === 'picture' && v && typeof v === 'object') form[a.key] = v.picture ?? '';
     else if (a.kind === 'tick') form[a.key] = v ? '1' : '';
     else form[a.key] = v === null || v === undefined ? '' : String(v);
   }
@@ -227,6 +238,7 @@ function PutRight({ item: i, onClose, onDone }: { item: OrderItem; onClose: () =
           <div key={q.key}><Field label={q.label} value={value} onValue={change} placeholder="06:42" />
             {q.unknown && <Checkbox label="They don’t know the time" checked={Boolean(form[`${q.key}_unknown`])} onChecked={(on) => set(`${q.key}_unknown`, on ? '1' : '')} />}</div>
         );
+        if (q.kind === 'picture') return value ? <div key={q.key} class="field"><span>{q.label}</span><Sent item={i} name={q.key} words="Their picture stays as it is" /></div> : null;
         if (q.kind === 'place') return <PlaceField key={q.key} label={q.label} value={value} onValue={change} />;
         return <Field key={q.key} label={q.label} value={value} onValue={change} placeholder={q.kind === 'date' ? '1985-03-14' : ''} />;
       })}

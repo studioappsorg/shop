@@ -133,7 +133,7 @@ def brief(conn: sqlite3.Connection, row: sqlite3.Row, base: str) -> dict[str, An
         "id": row["id"], "slug": row["slug"], "name": row["name"], "summary": row["summary"], "category": row["category"],
         "label": row["label"], "price": row["price"], "status": row["status"], "delivery": row["delivery"],
         "join_url": row["join_url"], "picture": first[0] if first else None, "position": row["position"],
-        "updated_at": row["updated_at"],
+        "updated_at": row["updated_at"], "personal": row["questions"] != "[]",
     }  # fmt: skip
 
 
